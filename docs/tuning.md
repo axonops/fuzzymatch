@@ -16,6 +16,10 @@ See also:
 - [`docs/scorer.md`](scorer.md) — the Scorer API reference.
 - [`docs/algorithms.md`](algorithms.md) — per-algorithm intended-use
   notes.
+- [`docs/extract.md`](extract.md) — one-to-many top-K `Extract` /
+  `ExtractOne` API; the same tuning advice applies to the Scorer you
+  pass to `WithScorer`.
+- [`docs/scan.md`](scan.md) — collection-scan API built on the Scorer.
 - [`docs/faq.md`](faq.md) — common questions including "which
   algorithm for which data".
 - [`docs/requirements.md`](requirements.md) §8 — the formal Scorer
@@ -175,8 +179,8 @@ with `go test -bench` over a representative sample and consider:
 1. Removing algorithms that contribute little signal in your data.
 2. Pre-normalising upstream and passing `WithoutNormalisation` to skip
    the per-call Normalise.
-3. Using the one-to-many `Extract` API instead of pair-iteration for
-   nearest-neighbour search.
+3. Using the one-to-many [`Extract` API](extract.md) instead of
+   pair-iteration for nearest-neighbour search.
 
 ## Pinning a calibrated configuration
 

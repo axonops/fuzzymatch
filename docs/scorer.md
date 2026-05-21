@@ -11,6 +11,14 @@ concurrent use** without external locks. Callers wanting a different
 configuration build a fresh `Scorer`. There are no global flags, no
 mutable internal state, and no init-time work.
 
+> **Picking the right shape.** Use `Scorer.Score(a, b)` when you
+> already know the pair to compare. For one query against a list of
+> candidates (autocomplete, "did you mean", search-suggest), use the
+> [`Extract` / `ExtractOne` API](extract.md) — it wraps `Scorer.Score`
+> with a top-K filter, deterministic tie-break, and an opt-in
+> per-algorithm breakdown. For all-pairs comparison in a collection
+> use the [`scan` sub-package](scan.md).
+
 The authoritative formal specification lives in
 [`docs/requirements.md`](requirements.md) §8. This document is the
 consumer-facing guide.
@@ -332,6 +340,12 @@ register the same `AlgoID`, and last-write-wins applies.
   for a consumer's specific data.
 - [`docs/algorithms.md`](algorithms.md) — per-algorithm intended-use
   notes and primary-source citations.
+- [`docs/extract.md`](extract.md) — Layer 2.5 one-to-many `Extract` /
+  `ExtractOne` API built on top of `Scorer` (or single `AlgoID`). The
+  composite Scorer constructed via `DefaultScorer` or `NewScorer` is
+  consumed by `Extract` via `WithScorer(s)`.
+- [`docs/scan.md`](scan.md) — Layer 3 collection-scan sub-package
+  for all-pairs comparison in a list.
 - [`docs/requirements.md`](requirements.md) §8 — the authoritative
   spec.
 - [`examples/identifier-similarity/`](../examples/identifier-similarity/) —
@@ -339,3 +353,5 @@ register the same `AlgoID`, and last-write-wins applies.
   algorithms.
 - [`examples/scorer-composition/`](../examples/scorer-composition/) —
   runnable demo of `DefaultScorerOptions() + WithoutAlgorithm + WithThreshold`.
+- [`examples/extract-demo/`](../examples/extract-demo/) — runnable
+  demo of `Extract` / `ExtractOne` over the default Scorer.

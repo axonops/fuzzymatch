@@ -79,15 +79,17 @@ fuzzymatch is the missing fourth bucket: a curated, audit-friendly catalogue of 
 ## Three layers
 
 ```text
-Layer 1: Algorithm functions      LevenshteinScore(a, b)            ─┐
-Layer 2: Scorer                   NewScorer().Score(a, b)            │  Same library,
-Layer 3: Scan sub-package         fuzzymatch/scan.Check(items, cfg) ─┘  three depths.
+Layer 1:   Algorithm functions      LevenshteinScore(a, b)            ─┐
+Layer 2:   Scorer                   NewScorer().Score(a, b)            │
+Layer 2.5: Extract (one-to-many)    fuzzymatch.Extract(q, choices)     │  Same library,
+Layer 3:   Scan sub-package         fuzzymatch/scan.Check(items, cfg) ─┘  three+1 depths.
 ```
 
 Consumers pick the layer that matches their question:
 
 - **"How similar are these two strings?"** → Layer 1 (one algorithm function).
 - **"How similar are these two strings overall?"** → Layer 2 (weighted composite via `Scorer`).
+- **"Which N candidates in this list best match my query?"** → Layer 2.5 (`Extract` / `ExtractOne`).
 - **"Which pairs in this collection are similar?"** → Layer 3 (`scan.Check`).
 
 ---
@@ -116,6 +118,48 @@ func main() {
 `DefaultScorer()` cannot fail. See [`docs/scorer.md`](docs/scorer.md) for the composition and [`docs/tuning.md`](docs/tuning.md) for the threshold-calibration loop.
 
 For lower-level primitives — `Normalise`, `Tokenise`, and the 23 individual algorithm functions — see [Common Patterns](#common-patterns) below and the runnable programmes at [`examples/identifier-similarity/`](examples/identifier-similarity/main.go) and [`examples/scorer-composition/`](examples/scorer-composition/main.go).
+
+### One-to-many search — Extract / ExtractOne
+
+The `Extract` API (Layer 2.5) finds the top-N candidates in a list most similar to a query — RapidFuzz `process.extract`-equivalent. Use it for autocomplete, "did you mean", search-suggest, and single-shot best-match workflows.
+
+```go
+package main
+
+import (
+    "fmt"
+
+    "github.com/axonops/fuzzymatch"
+)
+
+func main() {
+    s := fuzzymatch.DefaultScorer()
+    choices := []fuzzymatch.Choice{
+        {Name: "user_id"},
+        {Name: "userId"},
+        {Name: "USER_ID"},
+        {Name: "completely_unrelated"},
+    }
+    hits, _ := fuzzymatch.Extract("user_id", choices,
+        fuzzymatch.WithScorer(s),
+        fuzzymatch.WithLimit(3),
+    )
+    for _, h := range hits {
+        fmt.Printf("[%d] %s (%.2f)\n", h.Index, h.Choice.Name, h.Score)
+    }
+}
+```
+
+For the single best match, use `ExtractOne` — the three-return arity `(Hit, bool, error)` lets consumers distinguish "no match" from "config invalid":
+
+```go
+hit, ok, err := fuzzymatch.ExtractOne("user_id", choices, fuzzymatch.WithScorer(s))
+if err != nil { /* config error */ }
+if !ok { /* no choice passed the effective cutoff */ }
+// use hit.Choice.Name, hit.Score, hit.Index
+```
+
+See [`docs/extract.md`](docs/extract.md) for the full surface (`WithCutoff`, `WithLimit`, `WithBreakdown`, `WithAlgorithmID`, validation contract, DoS warning, performance numbers) and the runnable [`examples/extract-demo/`](examples/extract-demo/main.go).
 
 ### Scanning a collection for similar names
 
@@ -286,6 +330,7 @@ Every exported type, function, method, and constant carries a godoc comment that
 - [`docs/requirements.md`](docs/requirements.md) — the authoritative spec for what this library does.
 - [`docs/algorithms.md`](docs/algorithms.md) — algorithm-by-algorithm reference (per-algorithm detail fills in as each phase lands).
 - [`docs/scorer.md`](docs/scorer.md) — `Scorer` configuration and tuning.
+- [`docs/extract.md`](docs/extract.md) — `Extract` / `ExtractOne` one-to-many search API.
 - [`docs/scan.md`](docs/scan.md) — `scan` sub-package consumer guide.
 - [`docs/best-practices.md`](docs/best-practices.md) — production patterns including the Validate-then-Score idiom.
 - [`docs/tuning.md`](docs/tuning.md) — threshold tuning and calibration.
