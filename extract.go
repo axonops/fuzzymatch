@@ -486,11 +486,26 @@ func assertExtractSortKeyComplete(hits []Hit) {
 // precedes the comma-ok pair so consumers can distinguish "no match"
 // (Hit{}, false, nil) from "config invalid" (Hit{}, false, non-nil).
 //
-// ExtractOne is a thin wrapper around Extract with an effective
-// WithLimit(1). All semantics — Choice.Name validation, Cutoff
-// inclusive `>=` boundary, contextual default cutoff, XOR scorer
-// selection, DoS-warning provenance — are inherited from Extract
-// verbatim. See Extract's godoc for the DoS warning.
+// ExtractOne is a thin wrapper around Extract: it appends WithLimit(1)
+// to opts and returns the first Hit from Extract's result. All
+// semantics — Choice.Name validation, Cutoff inclusive `>=` boundary,
+// contextual default cutoff, XOR scorer selection, DoS-warning
+// provenance — are inherited from Extract verbatim. See Extract's
+// godoc for the DoS warning.
+//
+// Return-state matrix per D-05:
+//
+//   - Extract returns a config-validation error → (Hit{}, false, err)
+//   - Extract returns an empty slice            → (Hit{}, false, nil)  (no match)
+//   - Extract returns at least one Hit          → (hits[0], true, nil) (happy path)
+//
+// The WithLimit(1) is appended LAST to opts so applyOpts' last-write-
+// wins discipline overrides any caller-supplied WithLimit(N) value.
+// This is intentional: ExtractOne's contract is "the single best Hit"
+// and a caller passing WithLimit(2) to ExtractOne has stated
+// contradictory intent. The override is documented and the wrapper
+// short-circuits to hits[0] regardless. Consumers requesting top-N
+// should call Extract directly.
 //
 // Canonical call site:
 //
@@ -506,14 +521,24 @@ func assertExtractSortKeyComplete(hits []Hit) {
 //	// use hit.Score, hit.Choice, hit.Index
 //
 // Concurrency: same guarantees as Extract.
-//
-// EXPERIMENTAL: this API is being built out incrementally. The surface
-// is stable but the body is not yet implemented in v0.x — calling
-// ExtractOne returns a placeholder error. Full implementation ships in
-// a subsequent v0.x release.
 func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error) {
-	_ = query
-	_ = choices
-	_ = opts
-	return Hit{}, false, errors.New("fuzzymatch: ExtractOne is not yet implemented in v0.x (EXPERIMENTAL — surface is stable; body forthcoming)")
+	// Append WithLimit(1) last so applyOpts' last-write-wins discipline
+	// caps Extract's truncation step at exactly one Hit even when a
+	// caller passes WithLimit(N) for N > 1. All five validation gates,
+	// the contextual cutoff resolution, the 4-branch scoring loop, the
+	// sort step, and the in-line completeness assertion run exactly
+	// ONCE inside Extract — ExtractOne does NOT re-implement any of
+	// them. D-10..D-16 contract is preserved transitively.
+	allOpts := make([]ExtractOption, 0, len(opts)+1)
+	allOpts = append(allOpts, opts...)
+	allOpts = append(allOpts, WithLimit(1))
+
+	hits, err := Extract(query, choices, allOpts...)
+	if err != nil {
+		return Hit{}, false, err
+	}
+	if len(hits) == 0 {
+		return Hit{}, false, nil
+	}
+	return hits[0], true, nil
 }

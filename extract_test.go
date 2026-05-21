@@ -211,6 +211,32 @@ func TestExtract_WithLimit_LargerThanMatches(t *testing.T) {
 	}
 }
 
+// TestExtract_WithLimit_MaxInt exercises the slice-truncation guard
+// at the upper-int boundary: WithLimit(math.MaxInt) over a small
+// corpus must not panic. The Extract body's truncation step is
+// `if cfg.limit > 0 && len(hits) > cfg.limit { hits = hits[:cfg.limit] }`
+// — the load-bearing `len(hits) > cfg.limit` guard short-circuits
+// before the slice expression would be evaluated, so the slice
+// expression never sees an out-of-bounds index. Per plan 10-02
+// reviewer carry-forward (security): the guard prevents a panic on
+// over-specified limit values from untrusted input.
+func TestExtract_WithLimit_MaxInt(t *testing.T) {
+	t.Parallel()
+	choices := []fuzzymatch.Choice{
+		{Name: "alpha"}, {Name: "beta"}, {Name: "gamma"},
+	}
+	hits, err := fuzzymatch.Extract("alpha", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+		fuzzymatch.WithLimit(math.MaxInt),
+	)
+	if err != nil {
+		t.Fatalf("Extract(WithLimit(math.MaxInt)): %v (want nil error)", err)
+	}
+	if len(hits) != 3 {
+		t.Errorf("Extract(WithLimit(math.MaxInt), 3-choice corpus): got %d hits; want 3 (guard short-circuits before slice-bounds check)", len(hits))
+	}
+}
+
 // TestExtract_TieBreak_IndexAsc exercises D-16: when two Hits score
 // identically, the lower-Index Hit precedes the higher-Index Hit.
 // We use AlgoLevenshtein over a corpus where two entries are equally
@@ -698,29 +724,231 @@ func TestExtract_WithScorer_Nil_ReturnsErrEmptyScorer(t *testing.T) {
 	}
 }
 
-// TestExtractOne_StubReturnsError keeps the plan 10-01 stub-contract
-// gate alive for ExtractOne: plan 10-04 lands ExtractOne's body and
-// replaces this test with behavioural coverage. Once ExtractOne is
-// fully implemented, this test will be deleted in lockstep with the
-// stub-body replacement.
-func TestExtractOne_StubReturnsError(t *testing.T) {
+// TestExtractOne_HappyPath exercises the canonical D-05 happy-path
+// return state: query, valid choices, a valid scoring option, and a
+// match above the effective cutoff produces (populated-Hit, true, nil).
+// The single returned Hit is the highest-scoring choice — identical to
+// Extract(...)[0] under WithLimit(1) (verified by
+// TestExtractOne_Limit1Consistency).
+func TestExtractOne_HappyPath(t *testing.T) {
 	t.Parallel()
-	hit, ok, err := fuzzymatch.ExtractOne("q", []fuzzymatch.Choice{{Name: "x"}})
-	if !reflect.DeepEqual(hit, fuzzymatch.Hit{}) {
-		t.Errorf("ExtractOne stub: hit = %+v; want zero-value Hit", hit)
+	choices := []fuzzymatch.Choice{
+		{Name: "user_id"}, // exact match → score 1.0
+		{Name: "userId"},
+		{Name: "unrelated"},
+	}
+	hit, ok, err := fuzzymatch.ExtractOne("user_id", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne: %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne: ok = false; want true (an exact-match Choice exists)")
+	}
+	if hit.Score <= 0 {
+		t.Errorf("ExtractOne: Score = %g; want > 0 for an exact-match Choice", hit.Score)
+	}
+	if hit.Choice.Name == "" {
+		t.Errorf("ExtractOne: Choice.Name = %q; want non-empty", hit.Choice.Name)
+	}
+	if hit.Choice.Name != "user_id" {
+		t.Errorf("ExtractOne: Choice.Name = %q; want %q (exact match at Index 0)", hit.Choice.Name, "user_id")
+	}
+	if hit.Index != 0 {
+		t.Errorf("ExtractOne: Index = %d; want 0 (exact match at input position 0)", hit.Index)
+	}
+}
+
+// TestExtractOne_NoMatch exercises the D-05 no-match return state:
+// when the effective cutoff exceeds every choice's score, ExtractOne
+// returns (Hit{}, false, nil). The error channel stays nil because the
+// configuration was valid; only the match itself failed.
+func TestExtractOne_NoMatch(t *testing.T) {
+	t.Parallel()
+	choices := []fuzzymatch.Choice{{Name: "aaaaa"}, {Name: "bbbbb"}}
+	hit, ok, err := fuzzymatch.ExtractOne("zzzzz", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+		fuzzymatch.WithCutoff(0.99),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne: %v (config was valid; want nil error)", err)
 	}
 	if ok {
-		t.Error("ExtractOne stub: ok = true; want false")
+		t.Errorf("ExtractOne: ok = true; want false (no Choice scores >= 0.99 for query=zzzzz)")
 	}
+	if !reflect.DeepEqual(hit, fuzzymatch.Hit{}) {
+		t.Errorf("ExtractOne: hit = %+v; want zero-value Hit on no-match", hit)
+	}
+}
+
+// TestExtractOne_ConfigInvalid exercises the D-05 config-invalid
+// return state: invalid options surface as (Hit{}, false, err). The
+// error preserves errors.Is discrimination against the underlying
+// sentinel — here ErrMissingScorer because no scoring option was
+// supplied.
+func TestExtractOne_ConfigInvalid(t *testing.T) {
+	t.Parallel()
+	hit, ok, err := fuzzymatch.ExtractOne("q", []fuzzymatch.Choice{{Name: "x"}})
 	if err == nil {
-		t.Fatal("ExtractOne stub: err = nil; want non-nil placeholder error")
+		t.Fatal("ExtractOne: err = nil; want non-nil ErrMissingScorer")
 	}
-	if !strings.Contains(err.Error(), "EXPERIMENTAL") {
-		t.Errorf("ExtractOne stub: err = %q; must contain %q to mark it as the foundation-skeleton placeholder", err.Error(), "EXPERIMENTAL")
+	if !errors.Is(err, fuzzymatch.ErrMissingScorer) {
+		t.Errorf("errors.Is(err, ErrMissingScorer) = false; err = %v", err)
 	}
-	const prefix = "fuzzymatch: "
-	if !strings.HasPrefix(err.Error(), prefix) {
-		t.Errorf("ExtractOne stub: err = %q; must begin with %q", err.Error(), prefix)
+	if ok {
+		t.Errorf("ExtractOne: ok = true; want false on config error")
+	}
+	if !reflect.DeepEqual(hit, fuzzymatch.Hit{}) {
+		t.Errorf("ExtractOne: hit = %+v; want zero-value Hit on config error", hit)
+	}
+}
+
+// TestExtractOne_TieBreak_LowestIndex exercises the D-16 tie-break
+// inheritance: when two choices score identically and both pass the
+// cutoff, ExtractOne returns the one with the lower Index (because
+// Extract's (Score desc, Index asc) sort puts it at hits[0]).
+func TestExtractOne_TieBreak_LowestIndex(t *testing.T) {
+	t.Parallel()
+	// Crafted: two identical Names → identical scores under any
+	// algorithm. The Choice at Index 0 must win the tie-break.
+	choices := []fuzzymatch.Choice{
+		{Name: "duplicate", Tag: "first"},  // Index 0
+		{Name: "duplicate", Tag: "second"}, // Index 1
+	}
+	hit, ok, err := fuzzymatch.ExtractOne("duplicate", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne: %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne: ok = false; want true")
+	}
+	if hit.Index != 0 {
+		t.Errorf("ExtractOne: Index = %d; want 0 (tie-break by lowest Index per D-16)", hit.Index)
+	}
+	if got, ok2 := hit.Choice.Tag.(string); !ok2 || got != "first" {
+		t.Errorf("ExtractOne: Tag = %v; want %q (lowest-Index Choice wins tie-break)", hit.Choice.Tag, "first")
+	}
+}
+
+// TestExtractOne_TagPassthrough exercises D-09 tag-passthrough through
+// the ExtractOne wrapper. Tag round-trips intact regardless of the
+// scoring option set; the wrapper does not transform the Choice.
+func TestExtractOne_TagPassthrough(t *testing.T) {
+	t.Parallel()
+	choices := []fuzzymatch.Choice{{Name: "user_id", Tag: 42}}
+	hit, ok, err := fuzzymatch.ExtractOne("user_id", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne: %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne: ok = false; want true (exact match exists)")
+	}
+	got, isInt := hit.Choice.Tag.(int)
+	if !isInt {
+		t.Fatalf("ExtractOne: Tag type %T; want int", hit.Choice.Tag)
+	}
+	if got != 42 {
+		t.Errorf("ExtractOne: Tag = %d; want 42 (D-09 round-trip)", got)
+	}
+}
+
+// TestExtractOne_WithBreakdown exercises D-06 + ExtractOne wrapper:
+// when WithBreakdown is set, the returned Hit's Scores map is
+// populated (non-nil); when absent, Scores is nil.
+func TestExtractOne_WithBreakdown(t *testing.T) {
+	t.Parallel()
+	s := defaultExtractScorer(t)
+	choices := []fuzzymatch.Choice{{Name: "user_id"}, {Name: "userId"}}
+
+	hit, ok, err := fuzzymatch.ExtractOne("user_id", choices,
+		fuzzymatch.WithScorer(s),
+		fuzzymatch.WithBreakdown(),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne with WithBreakdown: %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne: ok = false; want true")
+	}
+	if hit.Scores == nil {
+		t.Fatal("ExtractOne: Scores = nil; want non-nil populated map (WithBreakdown was set)")
+	}
+	if got, want := len(hit.Scores), len(s.Algorithms()); got != want {
+		t.Errorf("ExtractOne: len(Scores) = %d; want %d (one entry per Scorer algorithm)", got, want)
+	}
+
+	// Mirror without WithBreakdown — Scores must be nil.
+	hitNoBreakdown, ok, err := fuzzymatch.ExtractOne("user_id", choices,
+		fuzzymatch.WithScorer(s),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne without WithBreakdown: %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne: ok = false; want true")
+	}
+	if hitNoBreakdown.Scores != nil {
+		t.Errorf("ExtractOne: Scores = %v; want nil when WithBreakdown is absent", hitNoBreakdown.Scores)
+	}
+}
+
+// TestExtractOne_Limit1Consistency proves the thin-wrapper contract:
+// ExtractOne returns the same Hit (Score, Index, Choice) as
+// Extract(...)[0] under WithLimit(1). Passing WithLimit(1) explicitly
+// to ExtractOne is idempotent — the wrapper appends its own
+// WithLimit(1) last, and applyOpts' last-write-wins discipline plus
+// the no-op of overriding 1 with 1 keeps the behaviour identical.
+func TestExtractOne_Limit1Consistency(t *testing.T) {
+	t.Parallel()
+	choices := []fuzzymatch.Choice{
+		{Name: "alpha"},
+		{Name: "beta"},
+		{Name: "gamma"},
+	}
+	// Extract with explicit WithLimit(1).
+	extractHits, err := fuzzymatch.Extract("alpha", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+		fuzzymatch.WithLimit(1),
+	)
+	if err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	if len(extractHits) != 1 {
+		t.Fatalf("Extract with WithLimit(1): got %d hits; want 1", len(extractHits))
+	}
+
+	// ExtractOne (no caller WithLimit).
+	oneHit, ok, err := fuzzymatch.ExtractOne("alpha", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne: %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne: ok = false; want true")
+	}
+	if !reflect.DeepEqual(oneHit, extractHits[0]) {
+		t.Errorf("ExtractOne and Extract[0] differ:\nExtractOne: %+v\nExtract[0]: %+v", oneHit, extractHits[0])
+	}
+
+	// ExtractOne (caller passes WithLimit(1) explicitly) — must match.
+	oneHitExplicit, ok, err := fuzzymatch.ExtractOne("alpha", choices,
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+		fuzzymatch.WithLimit(1),
+	)
+	if err != nil {
+		t.Fatalf("ExtractOne (explicit WithLimit(1)): %v", err)
+	}
+	if !ok {
+		t.Fatal("ExtractOne (explicit WithLimit(1)): ok = false; want true")
+	}
+	if !reflect.DeepEqual(oneHitExplicit, oneHit) {
+		t.Errorf("ExtractOne explicit-WithLimit(1) differs from default:\nexplicit: %+v\ndefault:  %+v", oneHitExplicit, oneHit)
 	}
 }
 
@@ -860,8 +1088,10 @@ func TestExtractOption_Type(t *testing.T) {
 //   - (populated-Hit, true, nil) — match
 //   - (zero-Hit, false, non-nil) — config invalid
 //
-// In plan 10-01 the stub always returns (Hit{}, false, non-nil); the
-// other two states light up when plan 10-04 lands the wrapper body.
+// All three states are covered by dedicated tests (TestExtractOne_
+// HappyPath, TestExtractOne_NoMatch, TestExtractOne_ConfigInvalid);
+// this test pins the arity itself so a future refactor that drops
+// the comma-ok pair or collapses the error channel fails at compile.
 func TestExtractOne_ReturnArity(t *testing.T) {
 	t.Parallel()
 	// Variable assignment with three named LHS values is itself the
@@ -873,13 +1103,10 @@ func TestExtractOne_ReturnArity(t *testing.T) {
 		err error
 	)
 	hit, ok, err = fuzzymatch.ExtractOne("q", []fuzzymatch.Choice{{Name: "x"}})
-	// Sanity check on the runtime values too, so a future change that
-	// alters the placeholder shape is caught at this gate.
+	// Discard runtime values — the arity-only assertion is the
+	// compile-time three-LHS assignment; the runtime shape is
+	// exhaustively covered by the dedicated state tests.
 	_ = hit
-	if ok {
-		t.Error("ExtractOne stub: ok = true; want false (config-invalid state per D-05)")
-	}
-	if err == nil {
-		t.Error("ExtractOne stub: err = nil; want non-nil placeholder error per D-05 config-invalid state")
-	}
+	_ = ok
+	_ = err
 }
