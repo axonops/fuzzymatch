@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
 status: planning
-stopped_at: Phase 10 context gathered
-last_updated: "2026-05-21T09:22:50.871Z"
+stopped_at: Phase 10 Plan 10-01 complete; awaiting human-verify checkpoint
+last_updated: "2026-05-21T12:58:58.080Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 12
@@ -26,11 +26,19 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 ## Current Position
 
 Phase: 10
-Plan: Not started
-Status: Ready to plan
+Plan: 10-01 (foundation skeleton) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-02
+Status: Awaiting human verification of plan 10-01 (Choice + Hit types, Extract / ExtractOne stubs, 5 new sentinels, docs/requirements.md §4 + §13 amendment)
 Last activity: 2026-05-21
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 20% (1 of 5 plans in Phase 10 — plan 10-01 of 5)
+
+### Phase 10 plan summary
+
+- ✅ **10-01** Foundation — extract.go + Choice + Hit + ExtractOption + Extract/ExtractOne stubs + 5 new sentinels + spec §4 + §13 + §13..§22 renumber. Commits 841ff0a / 5135d2e / 4467400 on main.
+- ⏳ **10-02** Options + validation pipeline (next; pending orchestrator approval of checkpoint:human-verify)
+- ⏳ **10-03** Extract core implementation
+- ⏳ **10-04** ExtractOne + property + fuzz + bench
+- ⏳ **10-05** Finalisation (golden + BDD + example + docs)
 
 ## Performance Metrics
 
