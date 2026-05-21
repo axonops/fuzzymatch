@@ -381,6 +381,40 @@ Verified:
 
 ---
 
+## Plan 10-02 formal reviewer cluster (2026-05-21)
+
+The 8 mandatory reviewers per the plan's `reviewers:` frontmatter ran in
+parallel against commits `fa0c22c` + `83ca4d5` after both landed.
+
+| Reviewer | Verdict | Notes |
+|---|---|---|
+| api-ergonomics-reviewer | APPROVED | Rename landed cleanly across all live symbols; D-04/D-07/D-12/D-13 match spec verbatim; IDE-autocomplete coherence confirmed; ExtractOption ownership move clean |
+| algorithm-correctness-reviewer | APPROVED | NaN-first guard ordering verbatim from scorer_options.go:313; bounds-check verbatim from WithAlgorithm; 18 white-box + 7 black-box tests; t.Parallel() universal; no float-determinism risk introduced |
+| determinism-reviewer | APPROVED | No map iteration; no forbidden math ops (only IsNaN/IsInf + scalar comparison); no init; no time/RNG; -0.0 handling consistent across platforms |
+| security-reviewer | APPROVED | Panic-safe across full IEEE-754 + integer + AlgoID domain; no info leakage; linear option-walking; no reflect/unsafe in production; first-error short-circuit. 4 carry-forwards to 10-03/10-04 |
+| code-reviewer | APPROVED | All 17 review checks PASS; coverage 100% on all 6 functions; vet/lint/headers/tidy clean; no findings at any severity |
+| test-writer | APPROVED-WITH-CONDITIONS | All 16 plan-required tests present + correctly renamed; errors.Is discipline throughout; 2 carry-forwards (black-box error-path assertions → 10-03 by design; t.Run subtest style → batch cleanup) |
+| go-quality | APPROVED | All 21 gates PASS; coverage 97.0% overall; `make check` clean |
+| commit-message-reviewer | APPROVED | Both commits conventional-format compliant; D-citations in body; rename rationale documented; issue-ref findings skipped per project_no_github_issues |
+
+### Reviewer carry-forwards into downstream plans
+
+| Plan | Source | Action |
+|---|---|---|
+| 10-03 | security-reviewer | Slice-truncation guard MUST precede slice expression: `if cfg.limit > 0 && len(hits) > cfg.limit { hits = hits[:cfg.limit] }`. The `len(hits) > cfg.limit` check is load-bearing — without it `WithLimit(N)` exceeding hit count would panic. |
+| 10-03 | security-reviewer | Extract godoc carries the LOCKED DoS warning paragraph (already drafted in plan 10-01 polish-commit a2cc9d1) verbatim as the SECOND paragraph. |
+| 10-03 | security-reviewer | Choice.Tag non-stringification gate test — assert `!strings.Contains(err.Error(), tagValue)` when ErrInvalidChoice fires with a populated Tag. |
+| 10-03 | test-writer | Black-box error-path assertions: every option-rejection path (NaN cutoff, negative limit, out-of-range AlgoID, nil scorer, empty Choice.Name, both/neither scoring options) gets an `errors.Is(err, Sentinel)` test through a real Extract call. |
+| 10-03 | api-ergonomics-reviewer | XOR gate fires as P1 in the pre-flight validation pipeline (BEFORE Cutoff range, Limit range, Choice.Name collect-all, empty-choices short-circuit). |
+| 10-03 | api-ergonomics-reviewer | D-11 contextual cutoff resolution: when `cfg.cutoffSet == false`, use `s.Threshold()` in WithScorer mode and `0.0` in WithAlgorithmID mode. Relies on `cutoffSet` flag preserved in 10-02 accumulator. |
+| 10-04 | security-reviewer | `FuzzExtract` generates random `[]ExtractOption` permutations including malformed combinations (not only random query/choices pairs). |
+| 10-05 | api-ergonomics-reviewer | Every consumer-facing reference to the single-algorithm option uses `WithAlgorithmID` (not `WithAlgo`) — gates docs/extract.md + README + llms.txt + examples/extract-demo. |
+| batch cleanup (non-blocking) | test-writer | Convert table-driven loops in TestWithCutoff_RejectsBelowZero / _RejectsAboveOne / _AcceptsMidRange, TestWithLimit_RejectsNegative / _PositiveAccepted, TestWithAlgorithmID_RejectsOutOfRange / _AcceptsValidAlgoID to `t.Run(fmt.Sprintf("%g", v), ...)` subtests with per-subtest `t.Parallel()`. |
+
+**Cross-platform CI**: all 5 matrix platforms (linux/{amd64,arm64} + darwin/{amd64,arm64} + windows/amd64) GREEN on `fa0c22c` and `83ca4d5`. License Headers, Security, CodeQL all SUCCESS. `bench-compare` is informational (non-blocking).
+
+---
+
 *Phase: 10-extract-api*
 *Plan: 10-02*
 *Completed: 2026-05-21*
