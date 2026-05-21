@@ -1615,4 +1615,13 @@ func InitializeScenario(ctx *godog.ScenarioContext) {
 	// all suppression scenarios live under the @suppression tag in
 	// features/suppression.feature.
 	InitScanSteps(ctx)
+
+	// Phase 10 — one-to-many Extract / ExtractOne search-surface steps
+	// (plan 10-05). Registered via a dedicated InitExtractSteps
+	// function in extract_steps.go so the ExtractContext lives in its
+	// own type. All Extract scenarios live under the @extract tag in
+	// features/extract.feature. goleak.VerifyTestMain in
+	// tests/bdd/bdd_test.go gates the pure-function invariant — any
+	// regression that introduces goroutines fails the BDD suite.
+	InitExtractSteps(ctx)
 }
