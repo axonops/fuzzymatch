@@ -12,19 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// extract_test.go pins the Phase 10 plan 10-03 Extract behavioural
-// contract: every CONTEXT §6 golden behavioural shape (12 mandatory
-// rows) plus the D-10..D-16 invariants plus 10-RESEARCH.md pitfall
-// regressions plus the plan 10-02 reviewer-cluster carry-forwards
-// (Choice.Tag never leaks into error chains; XOR gate fires before
-// Cutoff/Limit/Choice.Name).
-//
-// Plan 10-01's stub-test TestExtract_StubReturnsError was deleted in
-// the same commit that lands this file (binding carry-forward from
-// the plan 10-01 reviewer cluster — once Extract's body lands, the
-// stub-contract test is replaced wholesale by behavioural coverage).
-// TestExtractOne_StubReturnsError stays — ExtractOne is still a stub
-// until plan 10-04 lands its thin-wrapper body around Extract.
+// extract_test.go pins the Phase 10 Extract / ExtractOne behavioural
+// contract: every canonical search shape (happy path, cutoff
+// inclusive boundary, contextual cutoff defaults, tie-break by
+// (Score desc, Index asc), Choice.Name collect-all validation via
+// errors.Join, Tag round-trip, Choice.Tag non-leakage in error
+// chains, slice-bounds defence-in-depth at WithLimit(MaxInt), and
+// the 7 ExtractOne three-state-return scenarios).
 //
 // Stdlib testing only — no testify in root per CLAUDE.md.
 

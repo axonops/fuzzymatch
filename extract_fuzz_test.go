@@ -134,8 +134,8 @@ func FuzzExtract(f *testing.F) {
 		{"abc", []byte{3, 0xff, 0xfe, 0x00}, int(fuzzymatch.AlgoLevenshtein), 0.0, 0, false, false},
 		// Embedded NULs
 		{"a\x00b", []byte{3, 'a', 0x00, 'b'}, int(fuzzymatch.AlgoLevenshtein), 0.0, 0, false, false},
-		// Multi-KB query — DoS budget envelope (1KB)
-		{strings.Repeat("x", 1024), []byte{1, 'a'}, int(fuzzymatch.AlgoLevenshtein), 0.0, 0, false, false},
+		// Multi-KB query — DoS budget envelope (8KB)
+		{strings.Repeat("x", 8192), []byte{1, 'a'}, int(fuzzymatch.AlgoLevenshtein), 0.0, 0, false, false},
 		// NaN cutoff — must surface ErrInvalidCutoff, not panic.
 		{"q", []byte{1, 'a'}, int(fuzzymatch.AlgoLevenshtein), math.NaN(), 0, false, false},
 		// +Inf cutoff
@@ -156,6 +156,10 @@ func FuzzExtract(f *testing.F) {
 		{"q", []byte{1, 'a'}, -1, 0.0, 0, false, false},
 		// AlgoID = numAlgorithms+999 (out of range)
 		{"q", []byte{1, 'a'}, 999, 0.0, 0, false, false},
+		// AlgoID at the upper-valid boundary (numAlgorithms-1)
+		{"q", []byte{1, 'a'}, int(fuzzymatch.AlgoRatcliffObershelp), 0.0, 0, false, false},
+		// WithLimit = 1 (smallest positive boundary)
+		{"q", []byte{1, 'a', 1, 'b', 1, 'c'}, int(fuzzymatch.AlgoLevenshtein), 0.0, 1, false, false},
 		// Mixed empty + valid Name (errors.Join collect-all path)
 		{"q", []byte{0, 1, 'a', 0, 1, 'b'}, int(fuzzymatch.AlgoLevenshtein), 0.0, 0, false, false},
 		// Zero-width joiner + RTL marks — use explicit escape sequences
@@ -179,11 +183,13 @@ func FuzzExtract(f *testing.F) {
 	f.Fuzz(func(t *testing.T, query string, choicesBytes []byte, algoID int, cutoff float64, limit int, useScorer bool, breakdown bool) {
 		choices := decodeFuzzChoices(choicesBytes)
 
-		// Build the option set from the fuzz parameters. Either
-		// WithScorer OR WithAlgorithmID — never both (the XOR gate
-		// emits ErrConflictingScorer when both are present; that's
-		// expected behaviour, not a panic, so harness still passes
-		// when we fuzz it deliberately).
+		// Build the option set from the fuzz parameters. The harness
+		// picks one or the other (WithScorer XOR WithAlgorithmID) to
+		// keep per-fuzz-input runtime bounded; the XOR-conflict path
+		// (both options set) is covered by
+		// TestExtract_BothScorerAndAlgo_ErrConflictingScorer in
+		// extract_test.go and is expected to return an error, not
+		// panic.
 		var opts []fuzzymatch.ExtractOption
 		if useScorer {
 			opts = append(opts, fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()))
