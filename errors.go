@@ -297,7 +297,7 @@ var ErrInvalidSWGParam = errors.New("fuzzymatch: invalid Smith-Waterman-Gotoh pa
 //
 // Resolution: pass a value in [0.0, 1.0] (e.g. 0.85). For the
 // contextual default behaviour — falling back to the Scorer's
-// threshold or 0.0 depending on whether WithScorer or WithAlgo is set
+// threshold or 0.0 depending on whether WithScorer or WithAlgorithmID is set
 // — omit WithCutoff entirely per Phase 10 D-11; see Extract godoc for
 // the contextual default rule. Discriminate via
 // errors.Is(err, fuzzymatch.ErrInvalidCutoff); never match the error
@@ -393,7 +393,7 @@ var ErrInvalidChoice = errors.New("fuzzymatch: invalid choice (empty Name)")
 
 // ErrMissingScorer indicates Extract or ExtractOne was called without
 // either of the required scoring options — WithScorer(*Scorer) or
-// WithAlgo(AlgoID). Exactly one is required per Phase 10 D-04 XOR
+// WithAlgorithmID(AlgoID). Exactly one is required per Phase 10 D-04 XOR
 // rule. Extract is parameterised on the consumer's chosen scorer;
 // there is no implicit default Scorer (consumers needing the
 // opinionated default explicitly pass WithScorer(DefaultScorer())).
@@ -406,7 +406,7 @@ var ErrInvalidChoice = errors.New("fuzzymatch: invalid choice (empty Name)")
 //
 // Resolution: pass WithScorer(fuzzymatch.DefaultScorer()) for the
 // opinionated default (six-algorithm composition baked in), or
-// WithAlgo(fuzzymatch.AlgoLevenshtein) for single-algorithm mode.
+// WithAlgorithmID(fuzzymatch.AlgoLevenshtein) for single-algorithm mode.
 // Cutoff defaults contextually based on which is set (D-11).
 // Discriminate via errors.Is(err, fuzzymatch.ErrMissingScorer); never
 // match the error message string.
@@ -416,20 +416,20 @@ var ErrInvalidChoice = errors.New("fuzzymatch: invalid choice (empty Name)")
 //	_, err := fuzzymatch.Extract(
 //	    "query",
 //	    []fuzzymatch.Choice{{Name: "candidate"}},
-//	    // INVALID — no WithScorer, no WithAlgo
+//	    // INVALID — no WithScorer, no WithAlgorithmID
 //	)
 //	if errors.Is(err, fuzzymatch.ErrMissingScorer) {
-//	    // pass WithScorer(DefaultScorer()) or WithAlgo(AlgoLevenshtein)
+//	    // pass WithScorer(DefaultScorer()) or WithAlgorithmID(AlgoLevenshtein)
 //	}
-var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass WithScorer or WithAlgo to Extract)")
+var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass WithScorer or WithAlgorithmID to Extract)")
 
 // ErrConflictingScorer indicates Extract or ExtractOne received both
-// scoring options — WithScorer(*Scorer) and WithAlgo(AlgoID) — in the
+// scoring options — WithScorer(*Scorer) and WithAlgorithmID(AlgoID) — in the
 // same call. Exactly one is required per Phase 10 D-04 XOR rule;
 // neither and both are equally invalid.
 //
 // Common causes: composing options from multiple call sites that each
-// pass a scoring option; a builder pattern that adds WithAlgo over a
+// pass a scoring option; a builder pattern that adds WithAlgorithmID over a
 // base option set that already includes WithScorer; copy-paste
 // pasting two scoring-mode examples together.
 //
@@ -446,9 +446,9 @@ var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass With
 //	    "query",
 //	    []fuzzymatch.Choice{{Name: "candidate"}},
 //	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
-//	    fuzzymatch.WithAlgo(fuzzymatch.AlgoLevenshtein), // INVALID — conflict
+//	    fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein), // INVALID — conflict
 //	)
 //	if errors.Is(err, fuzzymatch.ErrConflictingScorer) {
 //	    // pick one scoring path per Extract call
 //	}
-var ErrConflictingScorer = errors.New("fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgo but not both)")
+var ErrConflictingScorer = errors.New("fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgorithmID but not both)")

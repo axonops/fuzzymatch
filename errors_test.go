@@ -287,12 +287,12 @@ func extractSentinelCases() []struct {
 		{
 			name:    "ErrMissingScorer",
 			err:     fuzzymatch.ErrMissingScorer,
-			message: "fuzzymatch: missing scoring option (pass WithScorer or WithAlgo to Extract)",
+			message: "fuzzymatch: missing scoring option (pass WithScorer or WithAlgorithmID to Extract)",
 		},
 		{
 			name:    "ErrConflictingScorer",
 			err:     fuzzymatch.ErrConflictingScorer,
-			message: "fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgo but not both)",
+			message: "fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgorithmID but not both)",
 		},
 	}
 }

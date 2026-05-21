@@ -48,12 +48,15 @@
 //     success criterion 2. The sort key is complete by construction
 //     because Index uniqueness is guaranteed (D-15). See 10-CONTEXT.md
 //     §3 D-15 + D-16.
-//   - WithAlgo (D-04) is the deliberately-abbreviated single-algorithm
-//     option name; the full WithAlgorithm(AlgoID, float64) ScorerOption
-//     already exists at package scope with different arity and Go does
-//     not allow function-name overloading. The api-ergonomics-reviewer
-//     fallback is WithAlgorithmID(AlgoID) per 10-CONTEXT.md "Specifics"
-//     line 304.
+//   - WithAlgorithmID (D-04 + plan 10-02 rename) is the single-
+//     algorithm option name. It aligns with the package's existing
+//     With*Algorithm* family (WithAlgorithm, WithoutAlgorithm,
+//     WithQGramJaccardAlgorithm, etc.) while dodging the existing
+//     WithAlgorithm(AlgoID, float64) ScorerOption arity collision —
+//     Go does not allow function-name overloading regardless of
+//     return type. The earlier abbreviated WithAlgo candidate was
+//     renamed by api-ergonomics-reviewer in the plan 10-01 reviewer-
+//     cluster carry-forward to plan 10-02 (Risk A10 resolution).
 //   - The previously-out-of-scope status of one-to-many search in
 //     docs/requirements.md §4 was removed in the same commit; the new
 //     §13 Extract section was added in lockstep.
@@ -74,7 +77,7 @@
 //     errors.go in the same commit cluster.
 //
 //   - Plan 10-02 lands extract_options.go with the 5 With* functional
-//     options (WithScorer, WithAlgo, WithCutoff, WithLimit,
+//     options (WithScorer, WithAlgorithmID, WithCutoff, WithLimit,
 //     WithBreakdown), the extractConfig accumulator fields, and the
 //     option-validation pipeline (NaN/Inf guards per Phase 8.5 Q2;
 //     negative-limit rejection; XOR scorer-presence check).
@@ -177,7 +180,7 @@ type Choice struct {
 // affecting other Hit values.
 type Hit struct {
 	// Score is the composite (WithScorer mode) or single-algorithm
-	// (WithAlgo mode) similarity score in [0.0, 1.0] under the default
+	// (WithAlgorithmID mode) similarity score in [0.0, 1.0] under the default
 	// Scorer construction (WithNormaliseWeights(true)). When the
 	// Scorer was constructed with WithNormaliseWeights(false), the
 	// [0, 1] range guarantee is waived per Phase 8.
@@ -208,35 +211,16 @@ type Hit struct {
 	// non-deterministic per Go map semantics; consumers requiring
 	// stable order sort the AlgoID keys present in this map (e.g.
 	// via slices.SortedFunc on the consumer's known algorithm-set
-	// order). In WithAlgo + WithBreakdown mode the map carries
+	// order). In WithAlgorithmID + WithBreakdown mode the map carries
 	// exactly one entry (the chosen AlgoID); in WithScorer +
 	// WithBreakdown mode the map carries one entry per algorithm in
 	// the Scorer's composition.
 	Scores map[AlgoID]float64
 }
 
-// extractConfig is the unexported accumulator that ExtractOption
-// closures mutate during variadic-option application. Plan 10-02
-// populates the field set (scorer, algoSet, algo, cutoff, cutoffSet,
-// limit, breakdown) and the constructor-time validation pipeline.
-// Plan 10-01 declares the type as an empty placeholder so the
-// ExtractOption type below is syntactically valid; the field set is
-// intentionally empty at this plan boundary.
-type extractConfig struct{}
-
-// ExtractOption is the functional-options type for Extract and
-// ExtractOne. The five With* constructors — WithScorer, WithAlgo,
-// WithCutoff, WithLimit, WithBreakdown — land in plan 10-02
-// (extract_options.go). The signature mirrors Phase 8's
-// ScorerOption pattern: each option is a closure that mutates the
-// unexported extractConfig accumulator and may return an error if
-// the constructed option's parameter value fails parameter-strict
-// validation (per Phase 8.5 Q2 framework).
-type ExtractOption func(*extractConfig) error
-
 // Extract returns the top candidates in choices most similar to query,
 // scored either by a composite *Scorer (via WithScorer) or by a single
-// algorithm (via WithAlgo). The returned []Hit is sorted by (Score
+// algorithm (via WithAlgorithmID). The returned []Hit is sorted by (Score
 // desc, Index asc) per 10-CONTEXT.md D-16; a non-nil empty slice is
 // returned when no choices pass the effective cutoff (D-08).
 //
@@ -248,11 +232,11 @@ type ExtractOption func(*extractConfig) error
 // cancellation or an explicit timeout wrapper. See docs/extract.md
 // "Security considerations" for concrete cap recommendations.
 //
-// Exactly one of WithScorer and WithAlgo must be passed (D-04) —
+// Exactly one of WithScorer and WithAlgorithmID must be passed (D-04) —
 // ErrMissingScorer if neither, ErrConflictingScorer if both. Cutoff
 // (WithCutoff) is Extract's emission filter (`>=` inclusive per D-12);
 // when omitted, the effective cutoff defaults to s.Threshold() in
-// WithScorer mode and 0.0 in WithAlgo mode (D-11 contextual default).
+// WithScorer mode and 0.0 in WithAlgorithmID mode (D-11 contextual default).
 // Empty Choice.Name is strict (collect-all via errors.Join per D-14);
 // empty query is lenient (the underlying algorithm's per-input
 // empty-string rule applies per D-14 + 10-RESEARCH.md Pitfall 4).

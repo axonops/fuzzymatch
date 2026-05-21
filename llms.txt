@@ -264,8 +264,11 @@ SPEC OVERRIDE (Phase 10) per 10-CONTEXT.md §1: Choice (no Group, no
 SilenceLint — D-01 + D-12); Hit name (NOT Match — D-02);
 Hit.Scores typed-AlgoID-key map (D-03 extending Phase 8 ScoreAll +
 Phase 9 Warning.Scores); ExtractOne three-return arity (D-05);
-WithAlgo abbreviated name to dodge WithAlgorithm collision (D-04).
-api-ergonomics-reviewer signed off on D-01..D-09 in plan 10-01's PR.
+WithAlgorithmID single-algorithm option name (D-04 — renamed from
+WithAlgo in plan 10-02 per api-ergonomics-reviewer's
+With*Algorithm* family-alignment binding from plan 10-01 reviewer
+cluster). api-ergonomics-reviewer signed off on D-01..D-09 in plan
+10-01's PR.
 
 - type Choice struct
 - type Hit struct
@@ -273,10 +276,10 @@ api-ergonomics-reviewer signed off on D-01..D-09 in plan 10-01's PR.
 - func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)
 - func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)
 
-Functional options (5 With* constructors land in plan 10-02):
+Functional options (5 With* constructors landed in plan 10-02):
 
 - func WithScorer(s *Scorer) ExtractOption
-- func WithAlgo(id AlgoID) ExtractOption
+- func WithAlgorithmID(id AlgoID) ExtractOption
 - func WithCutoff(t float64) ExtractOption
 - func WithLimit(n int) ExtractOption
 - func WithBreakdown() ExtractOption

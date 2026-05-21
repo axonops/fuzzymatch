@@ -1415,21 +1415,21 @@ var ErrInvalidLimit = errors.New("fuzzymatch: invalid limit (must be non-negativ
 var ErrInvalidChoice = errors.New("fuzzymatch: invalid choice (empty Name)")
 
 // ErrMissingScorer (Phase 10 D-04) — Extract / ExtractOne was called
-// without either WithScorer or WithAlgo. Exactly one of the two is
+// without either WithScorer or WithAlgorithmID. Exactly one of the two is
 // required (XOR rule); there is no implicit default Scorer.
-var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass WithScorer or WithAlgo to Extract)")
+var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass WithScorer or WithAlgorithmID to Extract)")
 
 // ErrConflictingScorer (Phase 10 D-04) — Extract / ExtractOne
-// received BOTH WithScorer and WithAlgo. XOR rule: neither and both
+// received BOTH WithScorer and WithAlgorithmID. XOR rule: neither and both
 // are equally invalid; choose one scoring path per call.
-var ErrConflictingScorer = errors.New("fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgo but not both)")
+var ErrConflictingScorer = errors.New("fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgorithmID but not both)")
 ```
 
 ### Extract / ExtractOne one-to-many search (extract.go — Phase 10 plan 10-01 foundation)
 
 The Extract surface finds the top-N candidates in a list most similar to a query string. RapidFuzz `process.extract`-equivalent at the behavioural level. Layered atop the Phase 8 `*Scorer` (composite mode) AND direct `AlgoID` dispatch (single-algorithm mode). Lives in the root `fuzzymatch` package (NOT a sub-package — unlike `scan`).
 
-**SPEC OVERRIDE (Phase 10)** per `10-CONTEXT.md` §1: Choice mirrors `scan.Item`'s Name+Tag pattern minus Group and SilenceLint (D-01 + D-12 — consumers needing those layers stay on the scan sub-package); Hit is the result struct name (NOT Match — `Scorer.Match` already exists as a predicate method — D-02); `Hit.Scores` is `map[AlgoID]float64` (typed enum keys, extending the Phase 8 ScoreAll override at §8.3 + §8.6 and the Phase 9 `Warning.Scores` override at §12.1 — D-03); `ExtractOne` returns `(Hit, bool, error)` so consumers distinguish "no match" from "config invalid" (D-05); `WithAlgo` is the abbreviated name dodging the existing `WithAlgorithm(AlgoID, float64) ScorerOption` arity collision (D-04). `api-ergonomics-reviewer` signed off on D-01..D-09 in plan 10-01's PR description, mirroring the Phase 7 / Phase 8 / Phase 9 SPEC-OVERRIDE precedent.
+**SPEC OVERRIDE (Phase 10)** per `10-CONTEXT.md` §1: Choice mirrors `scan.Item`'s Name+Tag pattern minus Group and SilenceLint (D-01 + D-12 — consumers needing those layers stay on the scan sub-package); Hit is the result struct name (NOT Match — `Scorer.Match` already exists as a predicate method — D-02); `Hit.Scores` is `map[AlgoID]float64` (typed enum keys, extending the Phase 8 ScoreAll override at §8.3 + §8.6 and the Phase 9 `Warning.Scores` override at §12.1 — D-03); `ExtractOne` returns `(Hit, bool, error)` so consumers distinguish "no match" from "config invalid" (D-05); `WithAlgorithmID` (renamed from `WithAlgo` in plan 10-02 per api-ergonomics-reviewer's plan 10-01 reviewer-cluster binding for With*Algorithm* family alignment) dodges the existing `WithAlgorithm(AlgoID, float64) ScorerOption` arity collision while preserving the family prefix (D-04). `api-ergonomics-reviewer` signed off on D-01..D-09 in plan 10-01's PR description, mirroring the Phase 7 / Phase 8 / Phase 9 SPEC-OVERRIDE precedent.
 
 **DoS warning** (LOAD-BEARING for EXTRACT-05): Extract evaluates every choice; its worst-case time is `O(|choices| · per-pair scoring cost)`. Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap `|choices|` and the Scorer's algorithm cardinality before calling Extract, AND should apply a wall-clock deadline via context cancellation or an explicit timeout wrapper. See `docs/extract.md` "Security considerations" for concrete cap recommendations and `docs/requirements.md` §13.6 for the LOCKED warning paragraph.
 
@@ -1466,7 +1466,7 @@ type Hit struct {
 }
 
 // ExtractOption is the functional-options type. The 5 With*
-// constructors (WithScorer, WithAlgo, WithCutoff, WithLimit,
+// constructors (WithScorer, WithAlgorithmID, WithCutoff, WithLimit,
 // WithBreakdown) land in plan 10-02 (extract_options.go).
 type ExtractOption func(*extractConfig) error
 
@@ -1490,7 +1490,7 @@ func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, boo
 
 // The 5 With* functional options (signatures only — implementations land in plan 10-02):
 func WithScorer(s *Scorer) ExtractOption     // composite-scoring mode (D-04)
-func WithAlgo(id AlgoID) ExtractOption        // single-algorithm mode (D-04)
+func WithAlgorithmID(id AlgoID) ExtractOption        // single-algorithm mode (D-04)
 func WithCutoff(t float64) ExtractOption      // emission filter, `>=` inclusive (D-12)
 func WithLimit(n int) ExtractOption           // result-count cap; 0 = unlimited (D-13)
 func WithBreakdown() ExtractOption            // populate Hit.Scores (idiomatic Go presence-enables idiom, D-07)

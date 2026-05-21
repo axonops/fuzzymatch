@@ -1533,7 +1533,7 @@ The scan sub-package has its own `doc.go` and `example_test.go`. It does NOT hav
 
 ## 13. Layer 2.5 — One-to-many search surface (Extract / ExtractOne)
 
-> *The behavioural contract — Score-desc / Index-asc tie-break; cutoff inclusive `>=`; non-nil empty slice on no-matches; collect-all `Choice.Name` validation via `errors.Join`; LOAD-BEARING DoS warning — is LOCKED. The `Choice`, `Hit`, `ExtractOption`, `Extract`, and `ExtractOne` shapes below match the implementation on `main`; `api-ergonomics-reviewer` may still adjust naming-level details (e.g. `WithAlgo` → `WithAlgorithmID`) in a downstream plan, but the behavioural contract does not move.*
+> *The behavioural contract — Score-desc / Index-asc tie-break; cutoff inclusive `>=`; non-nil empty slice on no-matches; collect-all `Choice.Name` validation via `errors.Join`; LOAD-BEARING DoS warning — is LOCKED. The `Choice`, `Hit`, `ExtractOption`, `Extract`, and `ExtractOne` shapes below match the implementation on `main`. The single-algorithm option was renamed from `WithAlgo` to `WithAlgorithmID` in plan 10-02 per `api-ergonomics-reviewer`'s plan 10-01 reviewer-cluster binding (With\*Algorithm\* family alignment); the behavioural contract did not move.*
 
 The `fuzzymatch.Extract` and `fuzzymatch.ExtractOne` functions provide a one-to-many search surface — find the top-N candidates in a list most similar to a query string. RapidFuzz `process.extract`-equivalent at the behavioural level. Layered atop the Phase 8 `*Scorer` (composite mode) AND direct `AlgoID` dispatch (single-algorithm mode).
 
@@ -1567,19 +1567,24 @@ type Hit struct {
 // ExtractOption is the functional-options type for Extract and ExtractOne.
 type ExtractOption func(*extractConfig) error
 
-// WithScorer selects composite-scoring mode (D-04 XOR with WithAlgo).
+// WithScorer selects composite-scoring mode (D-04 XOR with
+// WithAlgorithmID).
 func WithScorer(s *Scorer) ExtractOption
 
-// WithAlgo selects single-algorithm mode. The abbreviated name dodges
-// the existing WithAlgorithm(AlgoID, float64) ScorerOption — Go does
-// not allow function-name overloading. SPEC OVERRIDE (Phase 10):
-// api-ergonomics-reviewer fallback is WithAlgorithmID(AlgoID) per
-// 10-CONTEXT.md "Specifics" line 304.
-func WithAlgo(id AlgoID) ExtractOption
+// WithAlgorithmID selects single-algorithm mode. The name aligns with
+// the package's existing With*Algorithm* family (WithAlgorithm,
+// WithoutAlgorithm, WithQGramJaccardAlgorithm, etc.) while dodging
+// the existing WithAlgorithm(AlgoID, float64) ScorerOption arity
+// collision — Go does not allow function-name overloading regardless
+// of return type. SPEC OVERRIDE (Phase 10): renamed from WithAlgo in
+// plan 10-02 per api-ergonomics-reviewer's plan 10-01 reviewer-
+// cluster binding (Risk A10 resolution).
+func WithAlgorithmID(id AlgoID) ExtractOption
 
 // WithCutoff sets Extract's emission filter (inclusive `>=` per D-12).
 // When omitted, the effective cutoff defaults to s.Threshold() in
-// WithScorer mode and 0.0 in WithAlgo mode (D-11 contextual default).
+// WithScorer mode and 0.0 in WithAlgorithmID mode (D-11 contextual
+// default).
 func WithCutoff(t float64) ExtractOption
 
 // WithLimit caps the result count. 0 = unlimited (default).
@@ -1602,8 +1607,8 @@ func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, boo
 
 Sentinel errors (in the root `errors.go` set):
 
-- `ErrMissingScorer` — neither `WithScorer` nor `WithAlgo` was passed.
-- `ErrConflictingScorer` — both `WithScorer` and `WithAlgo` were passed.
+- `ErrMissingScorer` — neither `WithScorer` nor `WithAlgorithmID` was passed.
+- `ErrConflictingScorer` — both `WithScorer` and `WithAlgorithmID` were passed.
 - `ErrInvalidCutoff` — `WithCutoff(t)` received NaN, ±Inf, or a value outside [0.0, 1.0].
 - `ErrInvalidLimit` — `WithLimit(n)` received a negative value.
 - `ErrInvalidChoice` — one or more `Choice.Name` values were empty. Multi-error wrapping via `errors.Join` collects every offending index in a single round-trip; `errors.Is` walks `Unwrap() []error` per Go 1.20+ semantics.
@@ -1617,7 +1622,7 @@ Contextual default when `WithCutoff` is absent (D-11):
 | Mode                   | Effective cutoff       |
 |------------------------|------------------------|
 | `WithScorer(s)`        | `s.Threshold()`        |
-| `WithAlgo(id)`         | `0.0` (everything)     |
+| `WithAlgorithmID(id)`  | `0.0` (everything)     |
 
 Rationale: Phase 8 made the Scorer's threshold a load-bearing calibration parameter — it is already configured on the Scorer the consumer passed in; do not ignore it. Single-algo mode has no threshold to inherit, so the RapidFuzz convention (return everything sorted, governed by `WithLimit`) applies.
 
@@ -1632,7 +1637,7 @@ hits, _ := fuzzymatch.Extract(query, choices, fuzzymatch.WithScorer(s))
 // hits contains only matches with composite >= 0.85
 ```
 
-To override and emit every choice sorted, pass `fuzzymatch.WithCutoff(0.0)` explicitly. Single-algorithm mode behaves the inverse — `fuzzymatch.WithAlgo(id)` alone emits everything sorted; cap output with `WithLimit(N)` or filter with `WithCutoff(t)`.
+To override and emit every choice sorted, pass `fuzzymatch.WithCutoff(0.0)` explicitly. Single-algorithm mode behaves the inverse — `fuzzymatch.WithAlgorithmID(id)` alone emits everything sorted; cap output with `WithLimit(N)` or filter with `WithCutoff(t)`.
 
 ### 13.3 Validation surface
 
@@ -1642,7 +1647,7 @@ Per the Phase 8.5 Q2 framework (parameter-strict vs comparison-data lenient):
 |----------------------|-----------------|--------------------------------------------------|
 | `WithCutoff(t)`      | parameter-strict | `ErrInvalidCutoff` (NaN, ±Inf, out-of-range)     |
 | `WithLimit(n)`       | parameter-strict | `ErrInvalidLimit` (negative)                     |
-| `WithScorer` XOR `WithAlgo` | parameter-strict | `ErrMissingScorer` or `ErrConflictingScorer`     |
+| `WithScorer` XOR `WithAlgorithmID` | parameter-strict | `ErrMissingScorer` or `ErrConflictingScorer`     |
 | `Choice.Name`        | corpus-strict   | `ErrInvalidChoice` (empty, collect-all via `errors.Join`) |
 | `query`              | lenient         | none — algorithm's per-input empty-string rule applies |
 | `choices` empty slice | lenient         | none — returns `([]Hit{}, nil)`                  |
