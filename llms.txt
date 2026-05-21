@@ -12,9 +12,10 @@ Pre-release. The API is not stable until v1.0.0. The library ships
 all 23 algorithm functions, a weighted composite Scorer with
 DefaultScorer + DefaultScorerOptions, the Validate input-quality
 diagnostics surface, the scan collection-scan sub-package (Phase 9),
-and the Extract / ExtractOne one-to-many search surface (Phase 10 —
-foundation skeleton in plan 10-01; full implementation across plans
-10-02..10-05).
+and the Extract / ExtractOne one-to-many search surface (Phase 10
+complete — Extract + ExtractOne + Choice + Hit + ExtractOption + the
+5 With* constructors + 5 sentinels). See docs/extract.md for the
+consumer reference and examples/extract-demo/ for the runnable demo.
 
 ## Public API (root package: fuzzymatch)
 
@@ -249,8 +250,11 @@ in Phase 8.5 Q3.
 The Extract surface finds the top-N candidates in a list most similar
 to a query string. RapidFuzz process.extract-equivalent at the
 behavioural level. Lives in the root fuzzymatch package (NOT a
-sub-package). The Phase 10 foundation skeleton ships types + stubs
-on main; the full body lands in subsequent v0.x releases.
+sub-package). Phase 10 ships the full implementation: Extract +
+ExtractOne + Choice + Hit + ExtractOption + the 5 With* constructors +
+5 new sentinels + cross-platform golden file + BDD scenarios + the
+runnable examples/extract-demo program. See docs/extract.md for the
+consumer reference.
 
 DoS warning: Extract evaluates every choice; its worst-case time is
 O(|choices| · per-pair scoring cost). Consumers exposing Extract to
@@ -360,6 +364,7 @@ scan.DefaultConfig.
 - README.md — project front door
 - docs/algorithms.md — per-algorithm detail (23 sections)
 - docs/scorer.md — Scorer composition
+- docs/extract.md — Extract / ExtractOne one-to-many search
 - docs/scan.md — collection scan
 - docs/extending.md — custom algorithms
 - docs/tuning.md — threshold calibration

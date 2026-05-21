@@ -89,11 +89,11 @@ Added during Phase 8.5 doc-alignment (2026-05-17) as the consumer-facing compani
 
 ### One-to-many search (EXTRACT) — NEW for v1.0
 
-- [ ] **EXTRACT-01**: `Extract(query, choices, opts) []Match` — RapidFuzz `process.extract`-equivalent, returns top-N matches sorted by score (`docs/requirements.md` §4 — pulled into v1 scope 2026-05-13)
-- [ ] **EXTRACT-02**: `ExtractOne(query, choices, opts) Match` — convenience wrapper returning best single match
-- [ ] **EXTRACT-03**: Pluggable scorer (any `Scorer` or single `AlgoID`); cutoff threshold; result limit option
+- [x] **EXTRACT-01**: `Extract(query, choices, opts ...ExtractOption) ([]Hit, error)` — RapidFuzz `process.extract`-equivalent, returns top-N matches sorted by `(Score desc, Index asc)`. Complete: Phase 10 plans 10-01 foundation + 10-03 core implementation + 10-05 golden file + 10-06 docs/example finalisation.
+- [x] **EXTRACT-02**: `ExtractOne(query, choices, opts ...ExtractOption) (Hit, bool, error)` — convenience wrapper returning best single match with three-state return (config-error / no-match / happy-path). Complete: Phase 10 plans 10-01 foundation + 10-04 thin-wrapper body + 10-06 docs/example finalisation.
+- [x] **EXTRACT-03**: Pluggable scorer (any `*Scorer` via `WithScorer` or single `AlgoID` via `WithAlgorithmID`); cutoff threshold (`WithCutoff`); result limit option (`WithLimit`); per-algorithm breakdown (`WithBreakdown`). Complete: Phase 10 plan 10-02 option-validation pipeline + 10-03 Extract body consumes options.
 - [x] **EXTRACT-04**: Deterministic tie-breaking (score-descending, then choice-index-ascending) — verified by property test (Phase 10 plan 10-04 `TestPropExtract_TieBreakingStable` 1007 equal-Score observations; Phase 10 plan 10-05 `testdata/golden/extract-default.json` Entry 5 pins the byte-form tie-break ordering across the cross-platform CI matrix)
-- [ ] **EXTRACT-05**: Documented worst-case complexity and warning about adversarial-input DoS
+- [x] **EXTRACT-05**: Documented worst-case complexity and LOAD-BEARING DoS warning about adversarial-input — three load-bearing placements (Extract godoc, docs/extract.md "Security considerations", examples/extract-demo/main.go top-of-file comment block) all byte-identical; security-reviewer signed off in plan 10-03 + final placement verified in plan 10-06.
 
 ### Determinism (DET)
 
@@ -257,11 +257,11 @@ Populated by `gsd-roadmapper` on 2026-05-13. Each v1 requirement maps to exactly
 | SCAN-04 | Phase 9 | Pending |
 | SCAN-05 | Phase 9 | Pending |
 | SCAN-06 | Phase 9 | Pending |
-| EXTRACT-01 | Phase 10 | Pending |
-| EXTRACT-02 | Phase 10 | Pending |
-| EXTRACT-03 | Phase 10 | Pending |
-| EXTRACT-04 | Phase 10 | Complete (plans 10-04 + 10-05) |
-| EXTRACT-05 | Phase 10 | Pending |
+| EXTRACT-01 | Phase 10 | Complete |
+| EXTRACT-02 | Phase 10 | Complete |
+| EXTRACT-03 | Phase 10 | Complete |
+| EXTRACT-04 | Phase 10 | Complete |
+| EXTRACT-05 | Phase 10 | Complete |
 | DET-01 | Phase 1 | Pending |
 | DET-02 | Phase 2 | Pending |
 | DET-03 | Phase 1 | Complete |
