@@ -247,6 +247,63 @@ Verified:
 
 ---
 
+## Plan 10-01 reviewer cluster + polish-commit (2026-05-21)
+
+The 7 mandatory reviewers per 10-CONTEXT.md §5 D-19 ran in parallel against
+commits `841ff0a..4467400` after the three feature commits + SUMMARY commit
+landed. The executor's self-applied verdicts in the Reviewer Verdicts
+table above were re-validated by spawning each project agent formally.
+
+| Reviewer | Verdict | Notes |
+|---|---|---|
+| api-ergonomics-reviewer | APPROVED-WITH-CONDITIONS | D-01..D-09 sign-off recorded; 1 binding condition for 10-02 (rename `WithAlgo` → `WithAlgorithmID`); 5 carry-forwards for 10-02..10-06 |
+| algorithm-licensing-reviewer | APPROVED | Patent-clear; no GPL/LGPL derivation; Apache-2.0 file-headers present on new files; runtime-dep allowlist unchanged (1 require: `golang.org/x/text`) |
+| code-reviewer | APPROVED-WITH-CONDITIONS | Clean skeleton; 6 carry-forwards (option names lock-in, extractConfig field set, validation order P1..P5, DoS wording, ExtractOne wrapper pattern, design-notes trim in 10-06) |
+| docs-writer | APPROVED-WITH-CONDITIONS | 3 important findings on sentinel Example godoc blocks (undeclared vars + non-triggering values + "Discriminate via" template-ordering); §1 stale paragraph carry-forward to 10-05 |
+| user-guide-reviewer | APPROVED-WITH-CONDITIONS | 3 critical findings: §13.1 disclaimer reframe, stub-language scrub, DoS wording lock-in NOW (don't defer to 10-05) |
+| go-quality | APPROVED | All 13 gates green on darwin/arm64 (`make check` clean); coverage 96.9%; one pre-existing markdownlint warning in `llms-full.txt:740-965` (untouched by 10-01) |
+| commit-message-reviewer | APPROVED-WITH-CONDITIONS | Headers >72 chars (matches house practice across 50+ prior commits); `Reviewed-by:` trailer pattern not enforced in prior phases — advisory |
+
+**Polish-commit `a2cc9d1`** applied the cheap surface fixes surfaced by
+docs-writer + user-guide-reviewer feedback before advancing to plan 10-02:
+
+- 5 sentinel Example godoc blocks: self-contained literals + error-triggering
+  values (WithCutoff(85.0), WithLimit(-1), {Name: ""}) + "Discriminate via"
+  moved into Resolution section to restore four-section template ordering.
+- extract.go: locked the DoS warning paragraph wording (removed `[LOAD-BEARING
+  for EXTRACT-05; final wording lands in plan 10-05]` bracket), added context
+  cancellation hint; replaced "plan 10-03 / 10-04" stub-language in godoc and
+  runtime error messages with EXPERIMENTAL framing; added canonical call-site
+  snippets; added Tag-omitted Choice example; refined Hit.Scores godoc
+  pointer (slices.SortedFunc, not the misleading AlgoIDs() hint).
+- docs/requirements.md: §4 bullet re-led with "Indexed acceleration for
+  Extract" (was "Sub-O(N) indexed search"); §13 disclaimer reframed
+  (behavioural contract is locked); §13.2 worked example added showing
+  composite >= effectiveCutoff inheritance behaviour; §13.4 panic note moved
+  to its own sub-paragraph out of the determinism prose; §13.6 DoS warning
+  locked verbatim.
+- llms.txt + llms-full.txt: "plan 10-05 lands" and "plan 10-03/10-04"
+  forward references stripped; EXPERIMENTAL framing applied to stub godoc.
+
+`make check` green locally on darwin/arm64 (vet, lint, license-headers,
+deps-allowlist, govulncheck, race tests, coverage 96.9%, Floor 3 56/56);
+pushed to origin and CI cross-platform matrix in progress.
+
+### Reviewer carry-forwards (binding for downstream plans)
+
+| Plan | Source | Action |
+|---|---|---|
+| 10-02 | api-ergonomics | Rename `WithAlgo(AlgoID)` → `WithAlgorithmID(AlgoID)` |
+| 10-02 | code-reviewer | extractConfig fields land in the placeholder-godoc order or update the godoc |
+| 10-03 | code-reviewer | Validation order P1..P5 verbatim per extract.go:82-90 |
+| 10-03 | api-ergonomics | Delete TestExtract_StubReturnsError + add positive-case test |
+| 10-04 | api-ergonomics | Delete TestExtractOne_StubReturnsError + add positive-case test; add stub-language scrub grep gate |
+| 10-05 | docs-writer | Fix §1 stale collection-scan-layer paragraph (pre-existing) |
+| 10-05 | user-guide | Add Tag-omitted Choice Doc-Example in extract_test.go (godoc Example*) |
+| 10-06 | code-reviewer | Trim extract.go design-notes block (forward-references become noise post-wave) |
+
+---
+
 *Phase: 10-extract-api*
 *Plan: 10-01*
 *Completed: 2026-05-21*
