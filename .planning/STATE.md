@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
 status: verifying
-stopped_at: Phase 10 plan 10-04 complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-05
-last_updated: "2026-05-21T20:03:17Z"
+stopped_at: Phase 10 plan 10-05 (testing finalisation) complete; awaiting checkpoint:human-verify before plan 10-06
+last_updated: "2026-05-22T00:30:00.000Z"
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 71
-  completed_plans: 74
+  completed_plans: 75
   percent: 94
 ---
 
@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 ## Current Position
 
 Phase: 10
-Plan: 10-04 (ExtractOne + property + fuzz + bench) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-05
-Status: Awaiting human verification of plan 10-04 (extract.go ExtractOne body — thin-wrapper appending WithLimit(1) to opts and delegating to Extract; 4 property tests via testing/quick incl. LOAD-BEARING TestPropExtract_TieBreakingStable with 1007 equal-Score observations; FuzzExtract harness — 22 seeds, 88,162 execs, 0 panics; 6 benchmarks committed; bench.txt + 60 baseline rows; Q1 DEFER + Q4 VALIDATED; coverage extract.go / extract_options.go 100%; commit 76bc87b on main)
+Plan: 10-05 (golden + BDD finalisation testing) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-06
+Status: Awaiting human verification of plan 10-05 (testdata/golden/extract-default.json with 14 canonical entries — 12 mandatory + 2 discretionary; testdata/golden/_staging/extract.json byte-identical staging copy; extract_golden_test.go declares TestGolden_ExtractDefault + TestGolden_ExtractDefault_Staging; tests/bdd/features/extract.feature with 20 scenarios + 1 Scenario Outline × 5 Examples rows; tests/bdd/steps/extract_steps.go declares ExtractContext + InitExtractSteps with 25 step bindings; tests/bdd/steps/algorithms_steps.go wires InitExtractSteps; extract_test.go consolidates TestExtract_WithCutoff + TestExtract_ContextualCutoff into t.Run subtests; make verify-determinism + make test-bdd + make check all green locally; commits e88d018 + fecd6eb + 2fb93e7 on main)
 
-Progress: [████████░░] 80% (4 of 5 plans in Phase 10 — plan 10-04 of 5)
+Progress: [█████████░] 90% (5 of 6 plans in Phase 10 — plan 10-05 of 6)
 
 ### Phase 10 plan summary
 
@@ -36,7 +36,8 @@ Progress: [████████░░] 80% (4 of 5 plans in Phase 10 — pla
 - ✅ **10-02** Options + validation pipeline — extract_options.go (canonical ExtractOption + extractConfig 7 fields + 5 With* constructors with Phase 8.5 Q2 parameter-strict guards); WithAlgo → WithAlgorithmID rename applied per api-ergonomics-reviewer plan 10-01 binding (Risk A10 resolution); extract.go stub forward-declarations removed; errors.go + errors_test.go + docs/requirements.md + llms.txt + llms-full.txt + CHANGELOG.md updated in lockstep. Commit fa0c22c on main.
 - ✅ **10-03** Extract core implementation — extract.go Extract body (Q3 validation pipeline + D-11 contextual cutoff + Q4 4-branch scoring loop + D-12 inclusive `>=` + D-16 sort.SliceStable + D-13 limit + Q5 in-line completeness assertion); assertExtractSortKeyComplete unexported helper (reuses ErrInternalInvariantViolated per A6 — NO new sentinel); 24 black-box behavioural tests + 4 white-box assertion tests; coverage extract.go 100% / overall 97.0%. Commit 63c4fc0 on main.
 - ✅ **10-04** ExtractOne + property + fuzz + bench — extract.go ExtractOne body (thin-wrapper appending WithLimit(1)); EXPERIMENTAL marker + runtime placeholder removed; TestExtractOne_StubReturnsError deleted; 7 positive-case ExtractOne tests + TestExtract_WithLimit_MaxInt added; extract_property_test.go (4 properties via testing/quick incl. LOAD-BEARING TestPropExtract_TieBreakingStable, 1007 equal-Score observations); extract_fuzz_test.go (FuzzExtract — 22 seeds, 7-axis fuzz, 88,162 execs / 291 new paths / 0 panics in 5s local run); extract_bench_test.go (6 benchmarks); bench.txt + 60 baseline rows. Q1 (heap-of-K) DEFER (sort within 0.3% of total at K=1000); Q4 (WithBreakdown delta) VALIDATED (+3.3% wall-time, +200 allocs at K=100). Coverage extract.go / extract_options.go 100.0%. Commit 76bc87b on main.
-- ⏳ **10-05** Finalisation (golden + BDD + example + docs)
+- ✅ **10-05** Testing finalisation — testdata/golden/extract-default.json (14 entries: 12 mandatory CONTEXT §6 + 2 discretionary D-10 + D-15); testdata/golden/_staging/extract.json; extract_golden_test.go (TestGolden_ExtractDefault + TestGolden_ExtractDefault_Staging following scorer / scan golden shape); tests/bdd/features/extract.feature (20 scenarios + Scenario Outline × 5 — covers all 19 mandatory CONTEXT §7 + 1 discretionary @breakdown nil-Scores companion; consumer-language titles); tests/bdd/steps/extract_steps.go (ExtractContext + InitExtractSteps + 25 step bindings); tests/bdd/steps/algorithms_steps.go wires InitExtractSteps; extract_test.go consolidates TestExtract_WithCutoff and TestExtract_ContextualCutoff into t.Run subtests (closes plan 10-04 test-writer carry-forward C3). 336 BDD scenarios pass (was 316). make verify-determinism + make test-bdd + make check all green; coverage 97.0%. Commits e88d018 + fecd6eb + 2fb93e7 on main.
+- ⏳ **10-06** Documentation finalisation (docs/extract.md + examples/extract-demo/ + README quickstart + llms-sync + CHANGELOG + REQUIREMENTS flip)
 
 ## Performance Metrics
 
@@ -146,7 +147,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-05-21T09:22:50.860Z
-Stopped at: Phase 10 context gathered
+Last session: 2026-05-22T00:30:00.000Z
+Stopped at: Phase 10 plan 10-05 (testing finalisation) complete; awaiting checkpoint:human-verify before plan 10-06
 Resume file: 
-.planning/phases/10-extract-api/10-CONTEXT.md
+.planning/phases/10-extract-api/10-05-SUMMARY.md

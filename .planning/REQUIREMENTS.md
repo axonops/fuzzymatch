@@ -92,7 +92,7 @@ Added during Phase 8.5 doc-alignment (2026-05-17) as the consumer-facing compani
 - [ ] **EXTRACT-01**: `Extract(query, choices, opts) []Match` — RapidFuzz `process.extract`-equivalent, returns top-N matches sorted by score (`docs/requirements.md` §4 — pulled into v1 scope 2026-05-13)
 - [ ] **EXTRACT-02**: `ExtractOne(query, choices, opts) Match` — convenience wrapper returning best single match
 - [ ] **EXTRACT-03**: Pluggable scorer (any `Scorer` or single `AlgoID`); cutoff threshold; result limit option
-- [ ] **EXTRACT-04**: Deterministic tie-breaking (score-descending, then choice-index-ascending) — verified by property test
+- [x] **EXTRACT-04**: Deterministic tie-breaking (score-descending, then choice-index-ascending) — verified by property test (Phase 10 plan 10-04 `TestPropExtract_TieBreakingStable` 1007 equal-Score observations; Phase 10 plan 10-05 `testdata/golden/extract-default.json` Entry 5 pins the byte-form tie-break ordering across the cross-platform CI matrix)
 - [ ] **EXTRACT-05**: Documented worst-case complexity and warning about adversarial-input DoS
 
 ### Determinism (DET)
@@ -260,7 +260,7 @@ Populated by `gsd-roadmapper` on 2026-05-13. Each v1 requirement maps to exactly
 | EXTRACT-01 | Phase 10 | Pending |
 | EXTRACT-02 | Phase 10 | Pending |
 | EXTRACT-03 | Phase 10 | Pending |
-| EXTRACT-04 | Phase 10 | Pending |
+| EXTRACT-04 | Phase 10 | Complete (plans 10-04 + 10-05) |
 | EXTRACT-05 | Phase 10 | Pending |
 | DET-01 | Phase 1 | Pending |
 | DET-02 | Phase 2 | Pending |
