@@ -130,22 +130,20 @@ import (
 //
 //	choices := []fuzzymatch.Choice{{Name: "user_id"}, {Name: "userId"}}
 //
+// Choice mirrors scan.Item's Name+Tag pattern without Group or
+// SilenceLint — those layers do not apply to a one-to-many search
+// surface. Consumers needing per-Item suppression or group scoping
+// stay on the scan sub-package. There is no constructor; the
+// struct-literal form is the canonical one.
+//
 // Concurrency: Choice is a plain data struct with no methods and no
 // internal synchronisation. Consumers are responsible for not mutating
 // a Choice that Extract is currently reading.
-//
-// SPEC OVERRIDE (Phase 10): Choice mirrors scan.Item's Name+Tag
-// pattern minus Group and SilenceLint per 10-CONTEXT.md §1 D-01 + D-12.
-// Consumers needing per-Item suppression or group scoping stay on the
-// scan sub-package. The api-ergonomics-reviewer sign-off on D-01 (no
-// Group, no SilenceLint, plain struct, no constructor per D-09) is
-// recorded in plan 10-01's PR description.
 type Choice struct {
 	// Name is the candidate string being compared against the query.
 	// Required, non-empty — Extract returns ErrInvalidChoice (wrapped
 	// with the offending index, joined via errors.Join across the whole
-	// choices slice) when Name is the empty string. Phase 10 D-14
-	// strict-validation rule.
+	// choices slice) when Name is the empty string.
 	Name string
 
 	// Tag is opaque consumer data. The library does not interpret it;
@@ -161,21 +159,15 @@ type Choice struct {
 }
 
 // Hit is one matched candidate returned by Extract or ExtractOne. The
-// deterministic output sort by (Score desc, Index asc) — locked by
-// ROADMAP success criterion 2 and verified by PropExtract_
-// TieBreakingStable — is applied by Extract's sort step. The sort
-// key is a strict total order by construction because Index is unique
-// per Hit (D-15: every Choice gets its own Hit with its own Index,
-// even when Names duplicate).
+// output slice is sorted by (Score desc, Index asc) — a strict total
+// order by construction because every Choice gets its own Hit with
+// its own Index, even when Names duplicate. The tie-break invariant
+// is verified by property test.
 //
-// SPEC OVERRIDE (Phase 10): Scores is map[fuzzymatch.AlgoID]float64
-// (typed enum keys), extending the Phase 8 ScoreAll override
-// (§8.3 + §8.6) and the Phase 9 Warning.Scores override (§12.1) for
-// the same typed-enum-keys rationale — the rest of the library
-// exposes AlgoID and gives consumers compile-time key safety. The
-// map is nil unless the Extract call included WithBreakdown(); see
-// 10-CONTEXT.md §1 D-03 + D-06 and the api-ergonomics-reviewer
-// sign-off recorded in plan 10-01's PR.
+// Hit.Scores uses map[fuzzymatch.AlgoID]float64 (typed enum keys) to
+// match the rest of the library's algorithm-keyed surface and give
+// consumers compile-time key safety. The map is nil unless the
+// Extract call included WithBreakdown().
 //
 // Concurrency: Hit is a plain data struct. The map in Scores is
 // freshly allocated by Extract for each emitted Hit (when
@@ -183,10 +175,10 @@ type Choice struct {
 // affecting other Hit values.
 type Hit struct {
 	// Score is the composite (WithScorer mode) or single-algorithm
-	// (WithAlgorithmID mode) similarity score in [0.0, 1.0] under the default
-	// Scorer construction (WithNormaliseWeights(true)). When the
-	// Scorer was constructed with WithNormaliseWeights(false), the
-	// [0, 1] range guarantee is waived per Phase 8.
+	// (WithAlgorithmID mode) similarity score in [0.0, 1.0] under the
+	// default Scorer construction (WithNormaliseWeights(true)). When
+	// the Scorer was constructed with WithNormaliseWeights(false),
+	// the [0, 1] range guarantee is waived.
 	Score float64
 
 	// Choice is the original Choice as passed in the choices slice,
@@ -197,35 +189,33 @@ type Hit struct {
 	Choice Choice
 
 	// Index is the position of this Choice in the input choices slice.
-	// Used as the tie-break secondary key (Score desc, Index asc) per
-	// 10-CONTEXT.md D-16. Index uniqueness (D-15) makes the sort key
-	// complete by construction; the in-line completeness assertion in
-	// Extract's body is defence-in-depth. Index is the INPUT position
-	// — set once at scoring time and never modified by the sort step,
-	// even if the sort reorders Hits.
+	// Used as the tie-break secondary key (Score desc, Index asc).
+	// Index uniqueness makes the sort key complete by construction;
+	// the in-line completeness assertion in Extract's body is
+	// defence-in-depth. Index is the INPUT position — set once at
+	// scoring time and never modified by the sort step, even if the
+	// sort reorders Hits.
 	Index int
 
 	// Scores carries the per-algorithm breakdown from
 	// Scorer.ScoreAndAll(query, Choice.Name) — populated only when
 	// the Extract call included WithBreakdown(). nil otherwise.
 	//
-	// SPEC OVERRIDE (Phase 10): map[fuzzymatch.AlgoID]float64 (typed
-	// enum keys) per 10-CONTEXT.md §1 D-03. Iteration order is
-	// non-deterministic per Go map semantics; consumers requiring
-	// stable order sort the AlgoID keys present in this map (e.g.
-	// via slices.SortedFunc on the consumer's known algorithm-set
-	// order). In WithAlgorithmID + WithBreakdown mode the map carries
-	// exactly one entry (the chosen AlgoID); in WithScorer +
-	// WithBreakdown mode the map carries one entry per algorithm in
-	// the Scorer's composition.
+	// Iteration order is non-deterministic per Go map semantics;
+	// consumers requiring stable order sort the AlgoID keys present
+	// in this map (e.g. via slices.SortedFunc on the consumer's known
+	// algorithm-set order). In WithAlgorithmID + WithBreakdown mode
+	// the map carries exactly one entry (the chosen AlgoID); in
+	// WithScorer + WithBreakdown mode the map carries one entry per
+	// algorithm in the Scorer's composition.
 	Scores map[AlgoID]float64
 }
 
 // Extract returns the top candidates in choices most similar to query,
 // scored either by a composite *Scorer (via WithScorer) or by a single
-// algorithm (via WithAlgorithmID). The returned []Hit is sorted by (Score
-// desc, Index asc) per 10-CONTEXT.md D-16; a non-nil empty slice is
-// returned when no choices pass the effective cutoff (D-08).
+// algorithm (via WithAlgorithmID). The returned []Hit is sorted by
+// (Score desc, Index asc); a non-nil empty slice is returned when no
+// choices pass the effective cutoff.
 //
 // DoS warning: Extract evaluates every choice; its worst-case time is
 // O(|choices| · per-pair scoring cost). Consumers exposing Extract to
@@ -235,14 +225,14 @@ type Hit struct {
 // cancellation or an explicit timeout wrapper. See docs/extract.md
 // "Security considerations" for concrete cap recommendations.
 //
-// Exactly one of WithScorer and WithAlgorithmID must be passed (D-04) —
+// Exactly one of WithScorer and WithAlgorithmID must be passed —
 // ErrMissingScorer if neither, ErrConflictingScorer if both. Cutoff
-// (WithCutoff) is Extract's emission filter (`>=` inclusive per D-12);
-// when omitted, the effective cutoff defaults to s.Threshold() in
-// WithScorer mode and 0.0 in WithAlgorithmID mode (D-11 contextual default).
-// Empty Choice.Name is strict (collect-all via errors.Join per D-14);
+// (WithCutoff) is Extract's emission filter (`>=` inclusive); when
+// omitted, the effective cutoff defaults to s.Threshold() in
+// WithScorer mode and 0.0 in WithAlgorithmID mode. Empty Choice.Name
+// is strict (collect-all via errors.Join wrapping ErrInvalidChoice);
 // empty query is lenient (the underlying algorithm's per-input
-// empty-string rule applies per D-14 + 10-RESEARCH.md Pitfall 4).
+// empty-string rule applies).
 //
 // Canonical call site:
 //
@@ -258,53 +248,44 @@ type Hit struct {
 //	    // h.Score, h.Choice, h.Index in score-desc order
 //	}
 //
-// SPEC OVERRIDE (Phase 10): the API surface defined in this
-// declaration is the LOCKED form per
-// .planning/phases/10-extract-api/10-CONTEXT.md (D-01..D-19,
-// 2026-05-21). The previously-out-of-scope status in
-// docs/requirements.md §4 was removed in the same commit; the new §13
-// Extract section was added in lockstep. The api-ergonomics-reviewer
-// sign-off is recorded in plan 10-01's PR description.
-//
 // Concurrency: Extract is safe for concurrent invocation on disjoint
 // inputs (different query / choices slices). It is a pure function: no
 // goroutines, no channels, no mutexes. The Scorer (when supplied via
-// WithScorer) is itself concurrent-safe (Phase 8 guarantee). The
-// choices slice must not be mutated during a concurrent invocation;
-// the underlying strings are read but not copied.
+// WithScorer) is itself concurrent-safe. The choices slice must not
+// be mutated during a concurrent invocation; the underlying strings
+// are read but not copied.
 //
-// Validation pipeline (Phase 10 plan 10-03 — Q3 LOCKED order):
+// Validation pipeline:
 //
-//  1. Per-option self-validation (applyOpts walks opts...; the first
-//     non-nil error short-circuits with the wrapped sentinel from
-//     extract_options.go's With* constructors — ErrInvalidCutoff,
-//     ErrInvalidLimit, ErrInvalidAlgoID, ErrEmptyScorer).
-//  2. Scorer XOR (D-04) — exactly one of WithScorer and
-//     WithAlgorithmID must be set. ErrMissingScorer when both absent;
-//     ErrConflictingScorer when both present.
-//  3. Choice.Name collect-all (D-14) — every empty Choice.Name is
-//     reported via errors.Join wrapping ErrInvalidChoice; the joined
-//     error preserves errors.Is discrimination across the chain. Only
-//     the int index of each offending Choice appears in the message —
+//  1. Per-option self-validation — the With* constructors apply their
+//     parameter-strict guards (NaN/Inf/range for WithCutoff; negative
+//     reject for WithLimit; bounds + dispatch nil-check for
+//     WithAlgorithmID; nil-receiver for WithScorer). The first
+//     non-nil error short-circuits the pipeline.
+//  2. Scorer XOR — exactly one of WithScorer and WithAlgorithmID must
+//     be set. ErrMissingScorer when both absent; ErrConflictingScorer
+//     when both present.
+//  3. Choice.Name collect-all — every empty Choice.Name is reported
+//     via errors.Join wrapping ErrInvalidChoice; the joined error
+//     preserves errors.Is discrimination across the chain. Only the
+//     int index of each offending Choice appears in the message —
 //     Choice.Tag is never stringified (security guarantee per
 //     Choice.Tag godoc).
-//  4. Empty choices slice → ([]Hit{}, nil) — non-nil per D-08.
+//  4. Empty choices slice → ([]Hit{}, nil) — non-nil empty slice.
 //
-// Contextual cutoff resolution (D-11): when WithCutoff is absent, the
+// Contextual cutoff resolution: when WithCutoff is absent, the
 // effective cutoff defaults to s.Threshold() in WithScorer mode and
 // 0.0 in WithAlgorithmID mode.
 //
-// Scoring loop (D-06 + Q4): four distinct branches on
-// (cfg.scorer != nil) × cfg.breakdown — the breakdown decision is
-// taken at the option-parsing stage so the non-breakdown path skips
-// the per-Hit map allocation entirely.
+// Scoring loop: four distinct branches on (scorer-mode × breakdown)
+// — the breakdown decision is taken at the option-parsing stage so
+// the non-breakdown path skips the per-Hit map allocation entirely.
 //
-// Cutoff filter is inclusive `>=` per D-12. Sort is sort.SliceStable
-// on (Score desc, Index asc) per D-16; Index uniqueness (D-15) makes
-// the 2-tuple key complete by construction. Limit truncation runs
-// AFTER the sort (Pitfall 5 — top-N is the N highest scorers, not
-// the first N in input order). The in-line completeness assertion
-// (assertExtractSortKeyComplete) is defence-in-depth — unreachable
+// Cutoff filter is inclusive `>=`. Sort is sort.SliceStable on
+// (Score desc, Index asc); Index uniqueness makes the 2-tuple key
+// complete by construction. Limit truncation runs AFTER the sort —
+// top-N is the N highest scorers, not the first N in input order.
+// The in-line completeness assertion is defence-in-depth — unreachable
 // under correct usage, panics with a value wrapping
 // ErrInternalInvariantViolated on contrived sort-key duplicates.
 func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error) { //nolint:gocyclo // LOCKED pipeline (Q3 + Q4 from 10-RESEARCH.md): per-option self-validation → scorer-XOR (D-04) → Choice.Name collect-all (D-14) → empty-choices short-circuit (D-08) → contextual cutoff resolution (D-11) → 4-branch scoring loop (Q4 — cfg.scorer != nil × cfg.breakdown) → sort.SliceStable (D-16) → limit truncation (D-13) → in-line completeness assertion (Q5). Folding any branch into a sub-helper would split the Q3/Q4 contract across files and obscure the load-bearing gate ordering. Matches scan.Check's nolint directive (scan/scan.go:455).
@@ -314,11 +295,10 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 		return nil, err
 	}
 
-	// Stage 2: scorer-XOR gate (D-04 / binding carry-forward C1 —
-	// fires before Cutoff/Limit/Choice.Name/empty-choices). The XOR
-	// check cannot live inside an option closure because an option
-	// cannot observe the other option's effect on the accumulator
-	// until variadic application has finished (10-RESEARCH.md Q3).
+	// Stage 2: scorer-XOR gate. The XOR check cannot live inside an
+	// option closure because an option cannot observe the other
+	// option's effect on the accumulator until variadic application
+	// has finished.
 	hasScorer := cfg.scorer != nil
 	hasAlgo := cfg.algoSet
 	switch {
@@ -328,12 +308,11 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 		return nil, ErrConflictingScorer
 	}
 
-	// Stage 3: empty Choice.Name collect-all (D-14 + Phase 9 D-03
-	// errors.Join template). Every offending index is reported in a
-	// single joined error so consumers can locate every bad entry in
-	// one Extract call rather than running the loop multiple times.
-	// Only the int index appears in the message string — Choice.Tag
-	// is never stringified (security guarantee per Choice.Tag godoc).
+	// Stage 3: empty Choice.Name collect-all. Every offending index is
+	// reported in a single joined error so consumers can locate every
+	// bad entry in one Extract call. Only the int index appears in
+	// the message string — Choice.Tag is never stringified (security
+	// guarantee per Choice.Tag godoc).
 	var nameErrs []error
 	for i, c := range choices {
 		if c.Name == "" {
@@ -347,16 +326,15 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 		return nil, errors.Join(nameErrs...)
 	}
 
-	// Stage 4: empty choices slice short-circuit (D-08 + Q2). The
-	// returned slice is non-nil so consumers iterating via `range` do
-	// not have to branch on nil.
+	// Stage 4: empty choices slice short-circuit. The returned slice
+	// is non-nil so consumers iterating via `range` do not have to
+	// branch on nil.
 	if len(choices) == 0 {
 		return []Hit{}, nil
 	}
 
-	// Contextual cutoff resolution (D-11 + binding carry-forward C2).
-	// cfg.cutoffSet disambiguates "user explicitly set 0.0" from
-	// "user omitted the option entirely".
+	// Contextual cutoff resolution. cfg.cutoffSet disambiguates "user
+	// explicitly set 0.0" from "user omitted the option entirely".
 	var effectiveCutoff float64
 	switch {
 	case cfg.cutoffSet:
@@ -373,8 +351,8 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 	// make([]Hit, 0, N) is never nil.
 	hits := make([]Hit, 0, len(choices))
 
-	// Scoring loop — four distinct branches per Q4 LOCKED. Branching
-	// at the option-parsing stage (not inside the loop) eliminates the
+	// Scoring loop — four distinct branches. Branching at the
+	// option-parsing stage (not inside the loop) eliminates the
 	// per-choice nil-map discard on the non-breakdown path.
 	switch {
 	case cfg.scorer != nil && cfg.breakdown:
@@ -431,11 +409,11 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 		}
 	}
 
-	// Sort by (Score desc, Index asc) per D-16 LOCKED. sort.SliceStable
-	// preserves relative input order on ties — but Index uniqueness
-	// (D-15) makes the 2-tuple key complete by construction, so
-	// stability is a belt-and-braces choice. The completeness
-	// assertion below verifies the strict-total-order property.
+	// Sort by (Score desc, Index asc). sort.SliceStable preserves
+	// relative input order on ties — but Index uniqueness makes the
+	// 2-tuple key complete by construction, so stability is a
+	// belt-and-braces choice. The completeness assertion below
+	// verifies the strict-total-order property.
 	sort.SliceStable(hits, func(i, j int) bool {
 		if hits[i].Score != hits[j].Score {
 			return hits[i].Score > hits[j].Score
@@ -443,43 +421,40 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 		return hits[i].Index < hits[j].Index
 	})
 
-	// Limit truncation (D-13). cfg.limit == 0 means unlimited. The
+	// Limit truncation. cfg.limit == 0 means unlimited. The
 	// `len(hits) > cfg.limit` guard is load-bearing — without it the
 	// slice expression panics on bounds when the limit exceeds the
-	// hit count (security-reviewer carry-forward #4 from plan 10-02).
+	// hit count.
 	if cfg.limit > 0 && len(hits) > cfg.limit {
 		hits = hits[:cfg.limit]
 	}
 
-	// In-line sort-stability assertion (Q5 + Pattern 6 from
-	// 10-PATTERNS.md). Defence-in-depth — unreachable under correct
-	// usage because D-15 guarantees Index uniqueness across the input
-	// choices slice. Reuses ErrInternalInvariantViolated (errors.go:240
-	// — existing root sentinel) per A6 minimal-sentinel discipline;
-	// no new sentinel is declared.
+	// In-line sort-stability assertion. Defence-in-depth —
+	// unreachable under correct usage because Index uniqueness across
+	// the input choices slice is guaranteed. Reuses the existing root
+	// sentinel ErrInternalInvariantViolated; no new sentinel declared.
 	assertExtractSortKeyComplete(hits)
 
 	return hits, nil
 }
 
 // assertExtractSortKeyComplete is the defence-in-depth gate for the
-// EXTRACT-04 sort-key uniqueness invariant. Extract calls it after
-// sorting the hits slice; any two adjacent hits sharing the same
-// Index trigger a panic wrapping ErrInternalInvariantViolated (Phase
-// 8.5 Gap 5 typed-panic convention).
+// sort-key uniqueness invariant. Extract calls it after sorting the
+// hits slice; any two adjacent hits sharing the same Index trigger a
+// panic wrapping ErrInternalInvariantViolated.
 //
-// Under correct usage the panic is unreachable: D-15 guarantees that
-// every Choice gets its own Hit with its own Index — Index is the
-// INPUT position of the Choice in the choices slice, set once at
-// scoring time and never mutated. The assertion exists to catch any
-// future library bug (a refactor of the scoring loop, a regression
-// in the Hit construction, etc.) that could violate the invariant —
-// at which point the panic surfaces immediately rather than silently
-// emitting a non-deterministic slice.
+// Under correct usage the panic is unreachable: every Choice gets
+// its own Hit with its own Index — Index is the INPUT position of
+// the Choice in the choices slice, set once at scoring time and
+// never mutated. The assertion exists to catch any future library
+// bug (a refactor of the scoring loop, a regression in the Hit
+// construction, etc.) that could violate the invariant — at which
+// point the panic surfaces immediately rather than silently emitting
+// a non-deterministic slice.
 //
-// Panic message format (locked — only int Index and float Score are
-// interpolated; Choice.Name, Choice.Tag, and query are NEVER included
-// per the security-reviewer's sign-off on T-10-03-04 mitigation):
+// Panic message format (only int Index and float Score are
+// interpolated; Choice.Name, Choice.Tag, and query are NEVER
+// included — security guarantee per Choice.Tag godoc):
 //
 //	extract: duplicate Index at sorted position <i> (Index=<idx>
 //	Score=<score>) — Choice validation should have prevented this:
@@ -509,14 +484,13 @@ func assertExtractSortKeyComplete(hits []Hit) {
 // query, or the zero-Hit with ok=false when no choice passes the
 // effective cutoff. The return arity is (Hit, bool, error): the error
 // precedes the comma-ok pair so consumers can distinguish "no match"
-// (Hit{}, false, nil) from "config invalid" (Hit{}, false, non-nil)
-// per 10-CONTEXT.md D-05.
+// (Hit{}, false, nil) from "config invalid" (Hit{}, false, non-nil).
 //
 // ExtractOne is a thin wrapper around Extract with an effective
-// WithLimit(1). All semantics — Choice.Name validation (D-14), Cutoff
-// inclusive `>=` boundary (D-12), contextual default cutoff (D-11),
-// XOR scorer selection (D-04), DoS-warning provenance — are inherited
-// from Extract verbatim. See Extract's godoc for the DoS warning.
+// WithLimit(1). All semantics — Choice.Name validation, Cutoff
+// inclusive `>=` boundary, contextual default cutoff, XOR scorer
+// selection, DoS-warning provenance — are inherited from Extract
+// verbatim. See Extract's godoc for the DoS warning.
 //
 // Canonical call site:
 //
@@ -530,14 +504,6 @@ func assertExtractSortKeyComplete(hits []Hit) {
 //	    // no match passed the effective cutoff
 //	}
 //	// use hit.Score, hit.Choice, hit.Index
-//
-// SPEC OVERRIDE (Phase 10): the (Hit, bool, error) arity is LOCKED
-// per 10-CONTEXT.md §1 D-05 — discussion-time framing settled on
-// (Hit, bool) "comma-ok idiom"; the error channel is the natural
-// addition for parity with Extract's `(... , error)` return so
-// consumers can surface config validation failures consistently. The
-// api-ergonomics-reviewer sign-off on the three-return arity is
-// recorded in plan 10-01's PR description.
 //
 // Concurrency: same guarantees as Extract.
 //

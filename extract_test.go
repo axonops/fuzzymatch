@@ -32,6 +32,7 @@ package fuzzymatch_test
 
 import (
 	"errors"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -629,7 +630,7 @@ func TestExtract_StableSortAcrossRuns(t *testing.T) {
 // error short-circuits the pipeline before any other gate runs.
 func TestExtract_OptionValidationErrorPropagation(t *testing.T) {
 	t.Parallel()
-	// Negative limit is rejected at option-time by WithLimit per D-13.
+	// Negative limit is rejected at option-time by WithLimit.
 	_, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}},
 		fuzzymatch.WithScorer(defaultExtractScorer(t)),
 		fuzzymatch.WithLimit(-1),
@@ -639,6 +640,61 @@ func TestExtract_OptionValidationErrorPropagation(t *testing.T) {
 	}
 	if !errors.Is(err, fuzzymatch.ErrInvalidLimit) {
 		t.Errorf("errors.Is(err, ErrInvalidLimit) = false; err = %v", err)
+	}
+}
+
+// TestExtract_WithCutoff_NaN_ReturnsErrInvalidCutoff exercises the
+// black-box option-rejection path for a NaN cutoff value through a
+// real Extract call. The NaN guard fires inside WithCutoff's
+// option-time validation; applyOpts short-circuits before the
+// scoring loop runs.
+func TestExtract_WithCutoff_NaN_ReturnsErrInvalidCutoff(t *testing.T) {
+	t.Parallel()
+	_, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}},
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+		fuzzymatch.WithCutoff(math.NaN()),
+	)
+	if err == nil {
+		t.Fatal("expected ErrInvalidCutoff; got nil")
+	}
+	if !errors.Is(err, fuzzymatch.ErrInvalidCutoff) {
+		t.Errorf("errors.Is(err, ErrInvalidCutoff) = false; err = %v", err)
+	}
+}
+
+// TestExtract_WithAlgorithmID_OutOfRange_ReturnsErrInvalidAlgoID
+// exercises the black-box option-rejection path for an out-of-range
+// AlgoID through a real Extract call. The bounds check at
+// WithAlgorithmID rejects negative AlgoIDs; applyOpts short-circuits
+// before the scoring loop runs.
+func TestExtract_WithAlgorithmID_OutOfRange_ReturnsErrInvalidAlgoID(t *testing.T) {
+	t.Parallel()
+	_, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}},
+		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoID(-1)),
+	)
+	if err == nil {
+		t.Fatal("expected ErrInvalidAlgoID; got nil")
+	}
+	if !errors.Is(err, fuzzymatch.ErrInvalidAlgoID) {
+		t.Errorf("errors.Is(err, ErrInvalidAlgoID) = false; err = %v", err)
+	}
+}
+
+// TestExtract_WithScorer_Nil_ReturnsErrEmptyScorer exercises the
+// black-box option-rejection path for a nil Scorer through a real
+// Extract call. WithScorer rejects nil at option-time with the
+// existing root sentinel ErrEmptyScorer (minimal-sentinel discipline
+// — no new ErrNilScorer was introduced).
+func TestExtract_WithScorer_Nil_ReturnsErrEmptyScorer(t *testing.T) {
+	t.Parallel()
+	_, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}},
+		fuzzymatch.WithScorer(nil),
+	)
+	if err == nil {
+		t.Fatal("expected ErrEmptyScorer; got nil")
+	}
+	if !errors.Is(err, fuzzymatch.ErrEmptyScorer) {
+		t.Errorf("errors.Is(err, ErrEmptyScorer) = false; err = %v", err)
 	}
 }
 

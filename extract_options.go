@@ -91,29 +91,24 @@ import "math"
 // ExtractOption is the functional-options type for Extract and
 // ExtractOne. The five With* constructors — WithScorer,
 // WithAlgorithmID, WithCutoff, WithLimit, WithBreakdown — declared
-// below mirror Phase 8's ScorerOption pattern (scorer_options.go:50-67):
-// each option is a closure that mutates the unexported extractConfig
-// accumulator and may return an error if the constructed option's
-// parameter value fails parameter-strict validation (per Phase 8.5
-// Q2 framework).
+// below mirror the ScorerOption pattern: each option is a closure
+// that mutates an unexported accumulator and may return an error if
+// the constructed option's parameter value fails parameter-strict
+// validation.
 //
 // Every option function returned by the With* constructors validates
 // its inputs at option-application time and returns one of the
-// documented sentinel errors on failure (see errors.go +
-// 10-CONTEXT.md §1 D-04 + D-12 + D-13). The Extract / ExtractOne
-// caller (plan 10-03 / plan 10-04) short-circuits on the first
-// non-nil error so consumers see the first malformed option, not a
-// cascading list.
+// documented sentinel errors on failure (see errors.go). Extract /
+// ExtractOne short-circuits on the first non-nil error so consumers
+// see the first malformed option, not a cascading list.
 //
 // An ExtractOption is a plain function value and may be passed,
 // appended into option slices, or composed via
-// `append(commonOpts, fuzzymatch.WithLimit(5))` patterns. Options
-// are NOT reusable across NewScorer-style construction calls in the
-// sense that an option may close over consumer-supplied parameters
-// (cutoff t, limit n, scorer pointer); reusing the same option value
-// across multiple Extract calls is safe because the captured
-// parameters are stored by value (and the *Scorer captured by
-// WithScorer is itself immutable post-construction).
+// `append(commonOpts, fuzzymatch.WithLimit(5))` patterns. Reusing
+// the same option value across multiple Extract calls is safe
+// because the captured parameters are stored by value (and the
+// *Scorer captured by WithScorer is itself immutable
+// post-construction).
 type ExtractOption func(*extractConfig) error
 
 // extractConfig is the unexported accumulator that ExtractOption
@@ -174,13 +169,12 @@ type extractConfig struct {
 // every (query, Choice.Name) pair; its composite score determines
 // each Hit's Score and the cutoff-filter inclusion decision. The
 // Scorer's threshold is used as the contextual default cutoff when
-// WithCutoff is absent (D-11).
+// WithCutoff is absent.
 //
 // s must be non-nil — a nil receiver is rejected at option-time with
-// ErrEmptyScorer (the existing root sentinel re-used per Phase 10
-// plan 10-02 minimal-sentinel discipline; no new ErrNilScorer is
-// declared). The "exactly one of WithScorer / WithAlgorithmID" XOR
-// check (D-04) fires at Extract entry in plan 10-03, NOT inside this
+// the existing ErrEmptyScorer sentinel (no separate nil-Scorer
+// sentinel is declared). The "exactly one of WithScorer /
+// WithAlgorithmID" check fires at Extract entry, NOT inside this
 // option closure — an option cannot see the other option's effect on
 // the accumulator until variadic application has finished.
 //
@@ -213,34 +207,25 @@ func WithScorer(s *Scorer) ExtractOption {
 // the resulting [0.0, 1.0] score determines each Hit's Score and the
 // cutoff-filter inclusion decision. The effective default cutoff is
 // 0.0 (return every choice sorted) when WithCutoff is absent in this
-// mode (D-11).
+// mode.
 //
 // id must be a valid AlgoID with a populated dispatch entry. Out-of-
-// range AlgoIDs (negative or beyond numAlgorithms) and catalogue
+// range AlgoIDs (negative or beyond the catalogue) and catalogue
 // AlgoIDs whose dispatch entry has not yet been populated return
 // ErrInvalidAlgoID at option-time. The bounds + dispatch nil-check
-// pattern matches scorer_options.go's WithAlgorithm verbatim; the
-// existing root sentinel (errors.go:133) is REUSED — no new sentinel
-// is declared.
+// pattern matches WithAlgorithm verbatim; the existing root sentinel
+// is REUSED — no new sentinel is declared.
 //
-// The name WithAlgorithmID was chosen by api-ergonomics-reviewer in
-// the plan 10-01 reviewer cluster (binding carry-forward to plan
-// 10-02) to align with the package's existing With*Algorithm* family
-// (WithAlgorithm, WithoutAlgorithm, WithQGramJaccardAlgorithm,
-// WithSorensenDiceAlgorithm, WithCosineAlgorithm,
-// WithTverskyAlgorithm, WithMongeElkanAlgorithm,
-// WithSmithWatermanGotohAlgorithm). The earlier abbreviated WithAlgo
-// candidate was renamed for discoverability per A10 in 10-RESEARCH.md.
+// The name WithAlgorithmID aligns with the package's existing
+// With*Algorithm* family (WithAlgorithm, WithoutAlgorithm,
+// WithQGramJaccardAlgorithm, WithSorensenDiceAlgorithm,
+// WithCosineAlgorithm, WithTverskyAlgorithm,
+// WithMongeElkanAlgorithm, WithSmithWatermanGotohAlgorithm) while
+// avoiding a name collision with WithAlgorithm(AlgoID, float64)
+// (Go does not allow function-name overloading across arities).
 //
-// The Go function-name-overloading constraint (Go does not allow two
-// exported functions named WithAlgorithm with different arities) is
-// preserved — the existing WithAlgorithm(AlgoID, float64) ScorerOption
-// remains in scorer_options.go; WithAlgorithmID(AlgoID) ExtractOption
-// is the structurally-adjacent Extract option.
-//
-// The "exactly one of WithScorer / WithAlgorithmID" XOR check (D-04)
-// fires at Extract entry in plan 10-03, NOT inside this option
-// closure.
+// The "exactly one of WithScorer / WithAlgorithmID" check fires at
+// Extract entry, NOT inside this option closure.
 //
 // Example:
 //
@@ -265,14 +250,12 @@ func WithAlgorithmID(id AlgoID) ExtractOption {
 // WithCutoff returns an ExtractOption that sets Extract's emission-
 // filter cutoff to t. Hits whose Score is less than t are omitted
 // from the returned slice; the boundary is inclusive (a Hit at
-// exactly t is INCLUDED — `composite >= effectiveCutoff` per D-12).
-// The cutoff is used in both WithScorer and WithAlgorithmID modes;
-// it overrides the contextual default (D-11) when present.
+// exactly t is INCLUDED — `composite >= effectiveCutoff`). The
+// cutoff is used in both WithScorer and WithAlgorithmID modes; it
+// overrides the contextual default when present.
 //
 // t must be a finite, non-NaN value in the closed interval
-// [0.0, 1.0]. The validation order is Phase 8.5 Q2 verbatim
-// (NaN-first parameter-strict framework — see scorer_options.go's
-// WithThreshold at lines 305-320 for the canonical template):
+// [0.0, 1.0]. The validation order is:
 //
 //   - math.IsNaN(t) — rejected with ErrInvalidCutoff. NaN MUST be
 //     tested first because IEEE-754 NaN compares false to every
@@ -287,15 +270,14 @@ func WithAlgorithmID(id AlgoID) ExtractOption {
 //   - t < 0.0 or t > 1.0 — rejected. The cutoff is compared against
 //     composite scores which the Scorer guarantees fall in
 //     [0.0, 1.0] under default weight normalisation, and dispatch
-//     functions which the algorithm-correctness-reviewer gate
-//     guarantees produce in-range output.
+//     functions which produce in-range output.
 //
-// On success, cfg.cutoff = t and cfg.cutoffSet = true. The
-// cutoffSet flag is load-bearing for plan 10-03's D-11 contextual-
-// default resolution — it disambiguates "user never set a cutoff"
-// (fall back to s.Threshold() in Scorer mode, 0.0 in single-algo
-// mode) from "user explicitly set cutoff to 0.0" (use 0.0 as the
-// emission filter, return every choice scored).
+// Omitting WithCutoff (or never invoking the option) is
+// distinguishable from passing WithCutoff(0.0): the absent case
+// falls back to the contextual default (Scorer.Threshold() in
+// composite mode, 0.0 in single-algorithm mode); the explicit-0.0
+// case uses 0.0 as the inclusive emission filter and returns every
+// choice scored.
 //
 // Example:
 //
@@ -329,9 +311,9 @@ func WithCutoff(t float64) ExtractOption {
 // the number of choices passing the cutoff is less than n, all
 // passing choices are returned (no padding, no error).
 //
-// n=0 is the unlimited sentinel per D-13: WithLimit(0) is
-// semantically identical to omitting WithLimit entirely (the zero
-// value of int is 0, and the Extract body's truncation step is
+// n=0 is the unlimited sentinel: WithLimit(0) is semantically
+// identical to omitting WithLimit entirely (the zero value of int is
+// 0, and Extract's truncation step is
 // `if cfg.limit > 0 && len(hits) > cfg.limit { hits = hits[:cfg.limit] }`).
 // This matches RapidFuzz's convention and lets consumers
 // conditionally cap output via a single int variable without
@@ -367,18 +349,17 @@ func WithLimit(n int) ExtractOption {
 // this option, Hit.Scores is nil — Extract calls Scorer.Score (or
 // the single-algorithm dispatch function) once per choice for the
 // composite-only fast path. With this option, Extract calls
-// Scorer.ScoreAndAll (the Phase 9-added combined surface) and
-// allocates a per-Hit map[AlgoID]float64 carrying the per-algorithm
-// score breakdown. The cost difference is documented in
-// benchmark `BenchmarkExtract_WithBreakdown_Choices100` vs
-// `BenchmarkExtract_WithoutBreakdown_Choices100` (plan 10-04).
+// Scorer.ScoreAndAll and allocates a per-Hit map[AlgoID]float64
+// carrying the per-algorithm score breakdown. The cost difference
+// is documented by the WithBreakdown vs WithoutBreakdown benchmark
+// pair.
 //
-// The option is argumentless per D-07 — its presence in the variadic
-// enables the breakdown; absence leaves cfg.breakdown == false (the
-// zero value). The argumentless idiom is symmetric with
-// scorer_options.go's WithoutNormalisation (no boolean clutter at
-// the call site). Calling WithBreakdown multiple times is idempotent
-// (the flag is set-only; no false-flip path exists).
+// The option is argumentless — its presence in the variadic enables
+// the breakdown; absence leaves the breakdown disabled. The
+// argumentless idiom is symmetric with WithoutNormalisation (no
+// boolean clutter at the call site). Calling WithBreakdown multiple
+// times is idempotent (the flag is set-only; no false-flip path
+// exists).
 //
 // In WithAlgorithmID mode, Hit.Scores carries exactly one entry —
 // `map[AlgoID]float64{id: score}` for the chosen AlgoID — for
