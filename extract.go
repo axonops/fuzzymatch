@@ -66,44 +66,25 @@
 // Plan 09-01 precedent of recording the reviewer verdict in the PR
 // description and the docs(spec) commit trailer.
 //
-// Design notes (per 10-CONTEXT.md + 10-RESEARCH.md + 10-PATTERNS.md):
+// Implementation notes:
 //
-//   - The foundation skeleton (Choice + Hit type declarations,
-//     ExtractOption + extractConfig forward declarations, Extract +
-//     ExtractOne stubs, and the spec amendment with §4 line removal +
-//     new §13 + downstream renumber) and the 5 new root-package
-//     sentinel errors (errors.go) shipped together as the Phase 10
-//     foundation cluster.
+//   - The pipeline is: per-option self-validation (extract_options.go)
+//     → scorer XOR gate (ErrMissingScorer / ErrConflictingScorer) →
+//     Choice.Name collect-all via errors.Join (ErrInvalidChoice) →
+//     empty-choices short-circuit → contextual cutoff resolution →
+//     4-branch scoring loop (scorer-mode × breakdown) → sort.SliceStable
+//     on (Score desc, Index asc) → limit truncation → in-line
+//     completeness assertion. See docs/extract.md for the consumer-
+//     facing description of each gate and docs/requirements.md §13
+//     for the authoritative specification.
 //
-//   - The 5 With* functional options (WithScorer, WithAlgorithmID,
-//     WithCutoff, WithLimit, WithBreakdown), the extractConfig
-//     accumulator fields, and the option-validation pipeline (NaN/Inf
-//     guards per Phase 8.5 Q2; negative-limit rejection) shipped as
-//     extract_options.go. The XOR scorer-presence check is deferred
-//     to Extract entry because option closures cannot observe each
-//     other's accumulator effect at apply time.
-//
-//   - The Extract body — pre-flight validation gate (P1 scorer-
-//     presence XOR → P2 Cutoff range defence → P3 Limit range defence
-//     → P4 Choice.Name collect-all via errors.Join → P5 empty-choices
-//     short-circuit), contextual cutoff resolution per D-11, scoring
-//     loop branching on cfg.breakdown, post-loop deterministic
-//     sort.SliceStable on (Score desc, Index asc), limit truncation,
-//     in-line completeness assertion panicking with
-//     ErrInternalInvariantViolated (defence-in-depth — unreachable on
-//     D-15-validated input) — is the canonical scoring scaffold; see
-//     the Validation pipeline / Scoring loop / Sort godoc blocks on
-//     Extract for the load-bearing semantics.
-//
-//   - ExtractOne is currently a thin-wrapper stub; its full body
-//     (effective WithLimit(1) over Extract) plus the property +
-//     fuzz + benchmark gates ship in a follow-up Phase 10 plan.
-//
-//   - The BDD feature + golden file + examples/extract-demo +
-//     docs/extract.md + README quickstart + llms.txt / llms-full.txt
-//     sync ship in the Phase 10 finalisation plan; security-reviewer
-//     signs off on the final DoS-warning wording in lockstep with
-//     the docs/extract.md "Security considerations" section.
+//   - The completeness assertion is defence-in-depth: under valid
+//     input (Index uniqueness via the input-slice position invariant)
+//     it is unreachable; on contrived sort-key duplicates it panics
+//     with a value wrapping ErrInternalInvariantViolated (see
+//     errors.go). The panic message contains only int Index and float
+//     Score — Choice.Name, Choice.Tag, and query are NEVER
+//     interpolated (security guarantee).
 //
 //   - No goroutines, no channels, no mutexes. Pure-function library.
 //     The Scorer (when supplied via WithScorer) is itself
@@ -225,15 +206,6 @@ type Hit struct {
 // cancellation or an explicit timeout wrapper. See docs/extract.md
 // "Security considerations" for concrete cap recommendations.
 //
-// Exactly one of WithScorer and WithAlgorithmID must be passed —
-// ErrMissingScorer if neither, ErrConflictingScorer if both. Cutoff
-// (WithCutoff) is Extract's emission filter (`>=` inclusive); when
-// omitted, the effective cutoff defaults to s.Threshold() in
-// WithScorer mode and 0.0 in WithAlgorithmID mode. Empty Choice.Name
-// is strict (collect-all via errors.Join wrapping ErrInvalidChoice);
-// empty query is lenient (the underlying algorithm's per-input
-// empty-string rule applies).
-//
 // Canonical call site:
 //
 //	hits, err := fuzzymatch.Extract(query, choices,
@@ -248,47 +220,23 @@ type Hit struct {
 //	    // h.Score, h.Choice, h.Index in score-desc order
 //	}
 //
+// Validation: exactly one of WithScorer and WithAlgorithmID must be
+// passed — ErrMissingScorer if neither, ErrConflictingScorer if both.
+// Empty Choice.Name is strict (collect-all via errors.Join wrapping
+// ErrInvalidChoice); empty query is lenient. The cutoff filter is
+// inclusive (composite >= effectiveCutoff); when WithCutoff is
+// omitted, the effective cutoff defaults to s.Threshold() in
+// WithScorer mode and 0.0 in WithAlgorithmID mode. See docs/extract.md
+// for the consumer-facing validation contract and docs/requirements.md
+// §13 for the authoritative specification.
+//
 // Concurrency: Extract is safe for concurrent invocation on disjoint
 // inputs (different query / choices slices). It is a pure function: no
 // goroutines, no channels, no mutexes. The Scorer (when supplied via
 // WithScorer) is itself concurrent-safe. The choices slice must not
 // be mutated during a concurrent invocation; the underlying strings
 // are read but not copied.
-//
-// Validation pipeline:
-//
-//  1. Per-option self-validation — the With* constructors apply their
-//     parameter-strict guards (NaN/Inf/range for WithCutoff; negative
-//     reject for WithLimit; bounds + dispatch nil-check for
-//     WithAlgorithmID; nil-receiver for WithScorer). The first
-//     non-nil error short-circuits the pipeline.
-//  2. Scorer XOR — exactly one of WithScorer and WithAlgorithmID must
-//     be set. ErrMissingScorer when both absent; ErrConflictingScorer
-//     when both present.
-//  3. Choice.Name collect-all — every empty Choice.Name is reported
-//     via errors.Join wrapping ErrInvalidChoice; the joined error
-//     preserves errors.Is discrimination across the chain. Only the
-//     int index of each offending Choice appears in the message —
-//     Choice.Tag is never stringified (security guarantee per
-//     Choice.Tag godoc).
-//  4. Empty choices slice → ([]Hit{}, nil) — non-nil empty slice.
-//
-// Contextual cutoff resolution: when WithCutoff is absent, the
-// effective cutoff defaults to s.Threshold() in WithScorer mode and
-// 0.0 in WithAlgorithmID mode.
-//
-// Scoring loop: four distinct branches on (scorer-mode × breakdown)
-// — the breakdown decision is taken at the option-parsing stage so
-// the non-breakdown path skips the per-Hit map allocation entirely.
-//
-// Cutoff filter is inclusive `>=`. Sort is sort.SliceStable on
-// (Score desc, Index asc); Index uniqueness makes the 2-tuple key
-// complete by construction. Limit truncation runs AFTER the sort —
-// top-N is the N highest scorers, not the first N in input order.
-// The in-line completeness assertion is defence-in-depth — unreachable
-// under correct usage, panics with a value wrapping
-// ErrInternalInvariantViolated on contrived sort-key duplicates.
-func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error) { //nolint:gocyclo // LOCKED pipeline (Q3 + Q4 from 10-RESEARCH.md): per-option self-validation → scorer-XOR (D-04) → Choice.Name collect-all (D-14) → empty-choices short-circuit (D-08) → contextual cutoff resolution (D-11) → 4-branch scoring loop (Q4 — cfg.scorer != nil × cfg.breakdown) → sort.SliceStable (D-16) → limit truncation (D-13) → in-line completeness assertion (Q5). Folding any branch into a sub-helper would split the Q3/Q4 contract across files and obscure the load-bearing gate ordering. Matches scan.Check's nolint directive (scan/scan.go:455).
+func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error) { //nolint:gocyclo // LOCKED pipeline (per-option self-validation → scorer-XOR → Choice.Name collect-all → empty-choices short-circuit → contextual cutoff resolution → 4-branch scoring loop on (cfg.scorer != nil × cfg.breakdown) → sort.SliceStable on (Score desc, Index asc) → limit truncation → in-line completeness assertion). Folding any branch into a sub-helper would split the contract across files and obscure the load-bearing gate ordering. Matches scan.Check's nolint directive in scan/scan.go.
 	// Stage 1: per-option self-validation (extract_options.go).
 	cfg, err := applyOpts(opts...)
 	if err != nil {

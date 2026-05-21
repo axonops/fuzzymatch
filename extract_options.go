@@ -55,12 +55,12 @@
 //     established discoverability surface; WithAlgorithmID extends
 //     that pattern with the AlgoID suffix to dodge the WithAlgorithm
 //     (AlgoID, float64) arity collision without losing the family
-//     prefix. ErrInvalidAlgoID (errors.go:133) is REUSED — no new
+//     prefix. ErrInvalidAlgoID (see errors.go) is REUSED — no new
 //     sentinel is declared.
 //
 //   - WithScorer rejects a nil receiver at option-time with
-//     ErrEmptyScorer (errors.go:179 — existing root sentinel REUSED
-//     per A5 + minimal-sentinel discipline). The "exactly one of
+//     ErrEmptyScorer (see errors.go — existing root sentinel REUSED
+//     per minimal-sentinel discipline). The "exactly one of
 //     WithScorer / WithAlgorithmID" XOR check fires at Extract entry
 //     in plan 10-03 (NOT here) because an option closure cannot see
 //     the other option's effect on the accumulator until variadic
