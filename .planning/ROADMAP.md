@@ -248,5 +248,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 8. Composite Scorer | 4/4 | Complete   | 2026-05-17 |
 | 8.5. Review Remediation Gate | 7/20 | In Progress | - |
 | 9. Collection Scan Sub-package | 8/8 | Complete    | 2026-05-21 |
-| 10. Extract API | 2/6 | In Progress | - |
+| 10. Extract API | 3/6 | In Progress | - |
 | 11. Integration Shakedown & v1.0.0 | 0/TBD | Not started | - |
