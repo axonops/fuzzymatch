@@ -370,10 +370,17 @@ Four atomic commits land plan 10-06 on main:
 
 | # | Commit Subject | Files |
 |---|---|---|
-| 1 | `docs(extract): author docs/extract.md + cross-references in scorer/tuning/README` | docs/extract.md (NEW); docs/scorer.md; docs/tuning.md; README.md |
-| 2 | `feat(examples): ship examples/extract-demo runnable demo + stdout meta-test` | examples/extract-demo/main.go (NEW); examples/extract-demo/main_test.go (NEW); examples/extract-demo/go.mod (NEW); examples/extract-demo/go.sum (NEW) |
-| 3 | `refactor(extract): reshape Extract godoc + trim file-header Design Notes` | extract.go; extract_options.go |
-| 4 | `docs(10-06): llms sync + CHANGELOG finalise + REQUIREMENTS EXTRACT flip` | llms.txt; llms-full.txt; CHANGELOG.md; .planning/REQUIREMENTS.md |
+| 1 | `4e3da2e docs(extract): author docs/extract.md + cross-references in scorer/tuning/README` | docs/extract.md (NEW); docs/scorer.md; docs/tuning.md; README.md |
+| 2 | `25af770 feat(examples): ship examples/extract-demo runnable demo + stdout meta-test` | examples/extract-demo/main.go (NEW); examples/extract-demo/main_test.go (NEW); examples/extract-demo/go.mod (NEW); examples/extract-demo/go.sum (NEW) |
+| 3 | `6f76b27 refactor(extract): reshape Extract godoc + trim file-header Design Notes` | extract.go; extract_options.go |
+| 4 | `33ddd96 docs(10-06): llms sync + CHANGELOG finalise + REQUIREMENTS EXTRACT flip` | llms.txt; llms-full.txt; CHANGELOG.md; .planning/REQUIREMENTS.md |
+| 5 | `0c1aae9 docs(10-06): complete plan 10-06 — Phase 10 ready for verification gate` | .planning/phases/10-extract-api/10-06-SUMMARY.md (NEW); .planning/STATE.md; .planning/ROADMAP.md (REQUIREMENTS.md was already in commit 4) |
+
+All five commits pushed to `origin/main` at 2026-05-22. CI was
+triggered on the push (verified via `gh run list`); cross-platform
+matrix (linux/amd64, linux/arm64, darwin/amd64, darwin/arm64,
+windows/amd64) result is the load-bearing pre-verification gate per
+`feedback_ci_before_verification_gate`.
 
 ## Forward Readiness
 
