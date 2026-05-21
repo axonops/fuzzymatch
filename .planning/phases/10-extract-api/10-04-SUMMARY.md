@@ -283,3 +283,53 @@ tested + benchmarked Extract surface:
 - README quickstart snippet.
 - `llms.txt` + `llms-full.txt` sync (every new public symbol).
 - `CHANGELOG.md` `[Unreleased]` entry under Added.
+
+---
+
+## Plan 10-04 formal reviewer cluster (2026-05-21)
+
+The 8 reviewers per plan 10-04 frontmatter ran against commits
+`76bc87b` + `4e56976`. Polish-commit `9bae9b5` applied 4 findings.
+
+| Reviewer | Verdict | Notes |
+|---|---|---|
+| test-writer | APPROVED-WITH-CONDITIONS | All 14 criteria satisfied; LOAD-BEARING TieBreakingStable meta-gate observed 1091 equal-Score pairs in 200 trials |
+| algorithm-performance | APPROVED | **FINAL Q1+Q4 SIGN-OFF locked.** Q1 heap-of-K DEFERRED (sort 0.19% of total); Q4 WithBreakdown VALIDATED (+200 allocs/op = 1 map/Hit × 100 hits, +3.1% wall-time). ExtractOne wrapper +3 allocs, +0.65% (all pre-loop). Assertion 0.03% overhead, unconditional correct. |
+| algorithm-correctness | APPROVED | ExtractOne wrapper preserves D-10..D-16 transitively; property tests + fuzz panic-safety contract validated |
+| determinism | APPROVED | Pure deterministic delegation; all 10 invariants verified |
+| security | APPROVED | Fuzz coverage + panic-safety contract validated; 5 NOTE-level seed completeness items addressed in polish-commit |
+| code-reviewer | APPROVED-WITH-CONDITIONS | Stale extract_test.go header + bench.txt metadata + fuzz comment fixed in polish-commit |
+| go-quality | APPROVED | All 20 gates pass; coverage 97.0% / ExtractOne 100% / FuzzExtract clean / 6 benchmarks compile + run |
+| commit-message | (advisory) | Header length + issue refs flagged — both are house-practice + `project_no_github_issues` overrides |
+
+### Polish-commit `9bae9b5` applied
+
+- extract_test.go file-header rewrite (stale stub-test reference removed)
+- extract_fuzz_test.go XOR comment reworded
+- bench.txt Phase 10 metadata header (git SHA + goos/goarch/pkg/cpu)
+- Multi-KB fuzz seed extended 1KB → 8KB
+- AlgoID at numAlgorithms-1 boundary seed added
+- WithLimit(1) smallest-positive boundary seed added
+
+### Reviewer carry-forwards into downstream plans
+
+**Plan 10-05 (golden + BDD + finalisation)**:
+- Consolidate TestExtract_WithCutoff_* + TestExtract_ContextualCutoff_* clusters into `t.Run(...)` subtests (closing the plan 10-02 batch-cleanup carry-forward) — test-writer C3
+- BDD scenario titles use consumer language (not D-XX or plan-NN) — api-ergonomics (plan 10-03 carry-forward)
+- DoS warning verbatim three-placement: `docs/extract.md` "Security considerations" + `examples/extract-demo/main.go` comment block (already byte-identical to extract.go:230-236 + docs/requirements.md §13.6) — security (plan 10-03 carry-forward)
+- Tag opaqueness callout in docs/extract.md — security (plan 10-03 carry-forward)
+
+**Plan 10-06 (docs + example + REQUIREMENTS flip)**:
+- Trim extract.go Design Notes block (lines 69-110) — code-reviewer (plan 10-03 carry-forward)
+- Drop precise errors.go:249 line number from assertExtractSortKeyComplete godoc — code-reviewer (plan 10-03 carry-forward)
+- Reshape Extract godoc (now 86 lines) by delegating deep rationale to docs/extract.md — code-reviewer (plan 10-03 carry-forward)
+- llms.txt placement count audit (avoid 4th DoS placement) — security (plan 10-03 carry-forward)
+
+**Cross-platform CI**: pending poll on commits `76bc87b` + `4e56976` + `9bae9b5`.
+
+---
+
+*Phase: 10-extract-api*
+*Plan: 10-04*
+*Completed: 2026-05-21*
+*Polished: 2026-05-21 (commit 9bae9b5)*
