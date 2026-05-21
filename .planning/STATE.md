@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
-status: planning
-stopped_at: Phase 10 Plan 10-01 complete; awaiting human-verify checkpoint
-last_updated: "2026-05-21T12:58:58.080Z"
+status: verifying
+stopped_at: Phase 10 plan 10-02 complete; awaiting checkpoint:human-verify approval before plan 10-03
+last_updated: "2026-05-21T15:50:00.000Z"
 last_activity: 2026-05-21
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 71
-  completed_plans: 72
-  percent: 92
+  completed_plans: 73
+  percent: 93
 ---
 
 # Project State
@@ -26,17 +26,17 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 ## Current Position
 
 Phase: 10
-Plan: 10-01 (foundation skeleton) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-02
-Status: Awaiting human verification of plan 10-01 (Choice + Hit types, Extract / ExtractOne stubs, 5 new sentinels, docs/requirements.md §4 + §13 amendment)
+Plan: 10-02 (options + validation pipeline) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-03
+Status: Awaiting human verification of plan 10-02 (extract_options.go canonical owner; 5 With* constructors with Phase 8.5 Q2 parameter-strict guards; WithAlgo → WithAlgorithmID rename per api-ergonomics-reviewer plan 10-01 binding)
 Last activity: 2026-05-21
 
-Progress: [██░░░░░░░░] 20% (1 of 5 plans in Phase 10 — plan 10-01 of 5)
+Progress: [████░░░░░░] 40% (2 of 5 plans in Phase 10 — plan 10-02 of 5)
 
 ### Phase 10 plan summary
 
 - ✅ **10-01** Foundation — extract.go + Choice + Hit + ExtractOption + Extract/ExtractOne stubs + 5 new sentinels + spec §4 + §13 + §13..§22 renumber. Commits 841ff0a / 5135d2e / 4467400 on main.
-- ⏳ **10-02** Options + validation pipeline (next; pending orchestrator approval of checkpoint:human-verify)
-- ⏳ **10-03** Extract core implementation
+- ✅ **10-02** Options + validation pipeline — extract_options.go (canonical ExtractOption + extractConfig 7 fields + 5 With* constructors with Phase 8.5 Q2 parameter-strict guards); WithAlgo → WithAlgorithmID rename applied per api-ergonomics-reviewer plan 10-01 binding (Risk A10 resolution); extract.go stub forward-declarations removed; errors.go + errors_test.go + docs/requirements.md + llms.txt + llms-full.txt + CHANGELOG.md updated in lockstep. Commit fa0c22c on main.
+- ⏳ **10-03** Extract core implementation (next; pending orchestrator approval of checkpoint:human-verify)
 - ⏳ **10-04** ExtractOne + property + fuzz + bench
 - ⏳ **10-05** Finalisation (golden + BDD + example + docs)
 
@@ -87,6 +87,7 @@ Progress: [██░░░░░░░░] 20% (1 of 5 plans in Phase 10 — pla
 | Phase 08.5 P16 | 55min | 3 tasks | 17 files |
 | Phase 08.5 P17a | 30min | 3 tasks tasks | 25 files files |
 | Phase 08.5 P17b | 50min | 2 tasks tasks | 22 files files |
+| Phase 10 P02 | 22min | 4 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -120,6 +121,7 @@ Roadmap-shaping decisions recorded at roadmap creation:
 - [Phase ?]: Plan 08.5-16 (Q13): full devops cluster landed — 36 SHA-pinned action references across 8 workflow files; release.yml gated on a GitHub Checks API verify-ci-green pre-flight job; nightly.yml long-form fuzz + benchstat regression + auto-PR for fuzz corpus; make verify-llms-sync as a CI gate (strict on llms.txt, advisory on llms-full.txt until Plan 17); scripts/internal/astwalk shared AST helper; HashiCorp/MPL-2.0 audit PASS (distributed Apache-2.0 surface clean); docs/algorithms.md 9 H2 anchors standardised to hyphenated form; bench.txt regenerated (1296→1419 lines); Q7d 25% q-gram capacity hint surfaced as +15-19% time / +90-107% bytes regression on Medium/Long ASCII — flagged as out-of-scope follow-up.
 - [Phase ?]: Plan 08.5-17a (Q12c, Q14a, Q6a, VALIDATE-06 surfaces 2+3): docs/algorithms.md rewritten from 239-line TBD scaffold to 1587-line per-algorithm reference (closes docs-writer Critical 100% TBD scaffold finding). 23 algorithm files carry [fuzzymatch.Validate] godoc cross-references with algorithm-scoped WarnKind callouts. Q12c panic-surface table enumerates 8 public functions + 4 typed-error counter-list. Q14a 5 MB/call ceiling documented with forward reference to GH issue #2. Q6a Ratcliff-Obershelp asymmetric-by-design exception added to .claude/skills/algorithm-correctness-standards/SKILL.md (local-only — .claude/ globally gitignored). markdownlint config extended with 4 additional disables tuned to doc structure.
 - [Phase ?]: Phase 08.5 Plan 17b (VALIDATE-06 surfaces 1+4+5+6 + Gap 3 BDD + 30+ docs-writer Important findings): docs/best-practices.md NEW (216 LOC consumer-guide for Validate); examples/validate-input-quality/ NEW (90+122 LOC main + stdout-pinning meta-test); normalisation.feature + determinism.feature NEW (6 + 6 BDD scenarios — scan.feature + suppression.feature deferred to Phase 9 per CONTEXT.md Gap 3 default); README Quick Start refreshed to v1.0 with Common Patterns / Validate-then-Score sub-section; llms-full.txt gained Character-tier foundation section (closes Hamming gap) + Input validation section; Phase 8/9/10 stale framing scrubbed from README + llms.txt + scorer.md + tuning.md + scan.md + extending.md; CONTRIBUTING.md wrong §11.2 → §5 + §13.1 (REL-07 was fictitious); doc.go platform list darwin/amd64 added; faq.md Soft-TFIDF + Validate entries added; British English sweep — 1 hit fixed in prior-art-research.md. 284 BDD scenarios all green (was 272). Phase 8.5 success criterion 3 (6 Validate doc surfaces) FULLY SATISFIED.
+- [Phase 10]: Plan 10-02 (Options + validation pipeline): extract_options.go (NEW, 397 lines) canonical owner of ExtractOption type + extractConfig (7 fields) + 5 With* constructors with Phase 8.5 Q2 NaN-first parameter-strict guards (verbatim from scorer_options.go:305-320 WithThreshold template) + applyOpts internal helper. extract_options_internal_test.go (NEW, 350 lines, white-box) + extract_options_test.go (NEW, 145 lines, black-box) cover every guard branch with errors.Is sentinel discrimination. extract.go stub forward-declarations of ExtractOption + extractConfig{} removed; canonical owner moved. WithAlgo(AlgoID) → WithAlgorithmID(AlgoID) rename applied throughout per api-ergonomics-reviewer plan 10-01 reviewer-cluster binding (Risk A10 resolution). ErrInvalidAlgoID + ErrEmptyScorer REUSED per A5 minimal-sentinel discipline (no new sentinels). XOR check deferred to Extract entry in plan 10-03 per 10-RESEARCH.md Q3. errors.go + errors_test.go + docs/requirements.md §13.1+§13.2+§13.3 + llms.txt + llms-full.txt + CHANGELOG.md updated in lockstep. Single atomic feat(extract) commit fa0c22c. make check green: vet, lint (0 issues), license-headers (222 .go), deps-allowlist (2 modules), tidy-check, govulncheck (no vulns), race tests, coverage 96.9% (≥95% floor), Floor-3 exported-symbol coverage 56/56 referenced.
 
 ### Pending Todos
 
