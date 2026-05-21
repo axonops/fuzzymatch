@@ -3,9 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
 status: verifying
-stopped_at: Phase 10 plan 10-03 complete; awaiting checkpoint:human-verify approval before plan 10-04
-last_updated: "2026-05-21T17:00:46.000Z"
-last_activity: 2026-05-21
+stopped_at: Phase 10 plan 10-04 complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-05
+last_updated: "2026-05-21T20:03:17Z"
 progress:
   total_phases: 12
   completed_phases: 11
@@ -26,17 +25,17 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 ## Current Position
 
 Phase: 10
-Plan: 10-03 (Extract core implementation) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-04
-Status: Awaiting human verification of plan 10-03 (extract.go Extract body — Q3 validation pipeline + D-11 contextual cutoff + Q4 4-branch scoring loop + D-12 inclusive `>=` cutoff + D-16 sort.SliceStable on (Score desc, Index asc) + D-13 limit truncation + Q5 in-line completeness assertion; 28 new tests; coverage 100% extract.go / 97.0% overall; commit 63c4fc0 on main)
+Plan: 10-04 (ExtractOne + property + fuzz + bench) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-05
+Status: Awaiting human verification of plan 10-04 (extract.go ExtractOne body — thin-wrapper appending WithLimit(1) to opts and delegating to Extract; 4 property tests via testing/quick incl. LOAD-BEARING TestPropExtract_TieBreakingStable with 1007 equal-Score observations; FuzzExtract harness — 22 seeds, 88,162 execs, 0 panics; 6 benchmarks committed; bench.txt + 60 baseline rows; Q1 DEFER + Q4 VALIDATED; coverage extract.go / extract_options.go 100%; commit 76bc87b on main)
 
-Progress: [██████░░░░] 60% (3 of 5 plans in Phase 10 — plan 10-03 of 5)
+Progress: [████████░░] 80% (4 of 5 plans in Phase 10 — plan 10-04 of 5)
 
 ### Phase 10 plan summary
 
 - ✅ **10-01** Foundation — extract.go + Choice + Hit + ExtractOption + Extract/ExtractOne stubs + 5 new sentinels + spec §4 + §13 + §13..§22 renumber. Commits 841ff0a / 5135d2e / 4467400 on main.
 - ✅ **10-02** Options + validation pipeline — extract_options.go (canonical ExtractOption + extractConfig 7 fields + 5 With* constructors with Phase 8.5 Q2 parameter-strict guards); WithAlgo → WithAlgorithmID rename applied per api-ergonomics-reviewer plan 10-01 binding (Risk A10 resolution); extract.go stub forward-declarations removed; errors.go + errors_test.go + docs/requirements.md + llms.txt + llms-full.txt + CHANGELOG.md updated in lockstep. Commit fa0c22c on main.
 - ✅ **10-03** Extract core implementation — extract.go Extract body (Q3 validation pipeline + D-11 contextual cutoff + Q4 4-branch scoring loop + D-12 inclusive `>=` + D-16 sort.SliceStable + D-13 limit + Q5 in-line completeness assertion); assertExtractSortKeyComplete unexported helper (reuses ErrInternalInvariantViolated per A6 — NO new sentinel); 24 black-box behavioural tests + 4 white-box assertion tests; coverage extract.go 100% / overall 97.0%. Commit 63c4fc0 on main.
-- ⏳ **10-04** ExtractOne + property + fuzz + bench (next; pending orchestrator approval of checkpoint:human-verify)
+- ✅ **10-04** ExtractOne + property + fuzz + bench — extract.go ExtractOne body (thin-wrapper appending WithLimit(1)); EXPERIMENTAL marker + runtime placeholder removed; TestExtractOne_StubReturnsError deleted; 7 positive-case ExtractOne tests + TestExtract_WithLimit_MaxInt added; extract_property_test.go (4 properties via testing/quick incl. LOAD-BEARING TestPropExtract_TieBreakingStable, 1007 equal-Score observations); extract_fuzz_test.go (FuzzExtract — 22 seeds, 7-axis fuzz, 88,162 execs / 291 new paths / 0 panics in 5s local run); extract_bench_test.go (6 benchmarks); bench.txt + 60 baseline rows. Q1 (heap-of-K) DEFER (sort within 0.3% of total at K=1000); Q4 (WithBreakdown delta) VALIDATED (+3.3% wall-time, +200 allocs at K=100). Coverage extract.go / extract_options.go 100.0%. Commit 76bc87b on main.
 - ⏳ **10-05** Finalisation (golden + BDD + example + docs)
 
 ## Performance Metrics
@@ -87,6 +86,7 @@ Progress: [██████░░░░] 60% (3 of 5 plans in Phase 10 — pla
 | Phase 08.5 P17a | 30min | 3 tasks tasks | 25 files files |
 | Phase 08.5 P17b | 50min | 2 tasks tasks | 22 files files |
 | Phase 10 P02 | 22min | 4 tasks | 10 files |
+| Phase 10 P04 | 90min | 5 tasks | 6 files |
 
 ## Accumulated Context
 
