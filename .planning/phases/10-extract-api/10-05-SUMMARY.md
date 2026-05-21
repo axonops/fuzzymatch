@@ -290,3 +290,42 @@ tested + benchmarked + BDD-spec'd Extract surface:
 *Phase: 10-extract-api*
 *Plan: 10-05*
 *Completed: 2026-05-22*
+
+---
+
+## Plan 10-05 formal reviewer cluster (2026-05-22)
+
+The 7 reviewers per plan 10-05 frontmatter ran against commits
+`e88d018` + `fecd6eb` + `2fb93e7` + `3a2b5f2` + `e4c85f8`.
+
+| Reviewer | Verdict | Notes |
+|---|---|---|
+| bdd-scenario | APPROVED | All 19 mandatory CONTEXT §7 scenarios present + 1 discretionary breakdown-nil split + 5-row Scenario Outline; zero decision-tag leakage in titles/steps |
+| determinism | APPROVED | Cross-platform byte-identity 5/5 platforms (CI run 26256569185); envelope mirrors scan/scorer precedent; sort key complete; no map iteration leaks |
+| test-writer | APPROVED-WITH-CONDITIONS | C3 (t.Run consolidation) fully resolved; 2 informational notes (missing CorpusInvariants parallel; implicit staging path dependency) |
+| code-reviewer | APPROVED | 3 nits (staging duplication parity, BDD tag-stringify, scoresAsStringKeys map iteration — all safe by construction) |
+| devops | APPROVED | CI matrix wiring intact; verify-determinism auto-globs TestGolden_*; release.yml + .goreleaser.yml + bench.txt untouched |
+| go-quality | APPROVED | All 26 gates pass; coverage 97.0% root / 100% scan; BDD 336/972 |
+| commit-message | APPROVED | All 5 commits pass conventional format with house-practice header lengths; no AI attribution |
+
+### Reviewer carry-forwards into plan 10-06
+
+| Source | Action |
+|---|---|
+| test-writer C1 | Optionally add TestGolden_ExtractDefault_CorpusInvariants mirroring TestGolden_ScanDefault_CorpusInvariants (informational; not blocking) |
+| code-reviewer nit 3 | Evaluate whether _staging/extract.json duplication earns its keep or removal in 10-06 |
+| code-reviewer (from 10-04 carry-forward, still open) | Trim extract.go Design Notes block (lines 69-110) |
+| code-reviewer (from 10-04 carry-forward, still open) | Drop precise errors.go:249 line number from assertExtractSortKeyComplete godoc |
+| code-reviewer (from 10-04 carry-forward, still open) | Reshape Extract godoc (86 lines) by delegating deep rationale to docs/extract.md |
+| security (from 10-04 carry-forward, still open) | DoS warning verbatim three-placement in docs/extract.md + examples/extract-demo/main.go |
+| security (from 10-04 carry-forward, still open) | Tag opaqueness callout in docs/extract.md |
+| security (from 10-04 carry-forward, still open) | llms.txt placement count audit (avoid 4th DoS placement) |
+
+**Cross-platform CI**: all 5 matrix platforms GREEN on every plan 10-05 commit. EXTRACT-04 / DET-05 / TEST-05 flipped to complete.
+
+---
+
+*Phase: 10-extract-api*
+*Plan: 10-05*
+*Completed: 2026-05-22*
+*Reviewer cluster: 2026-05-22*
