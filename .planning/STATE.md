@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
 status: verifying
-stopped_at: Phase 10 plan 10-05 (testing finalisation) complete; awaiting checkpoint:human-verify before plan 10-06
-last_updated: "2026-05-22T00:30:00.000Z"
+stopped_at: Phase 10 plan 10-06 (docs + example finalisation) complete; awaiting phase verification gate
+last_updated: "2026-05-22T15:00:00.000Z"
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 71
-  completed_plans: 75
-  percent: 94
+  completed_plans: 76
+  percent: 95
 ---
 
 # Project State
@@ -25,10 +25,26 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 ## Current Position
 
 Phase: 10
-Plan: 10-05 (golden + BDD finalisation testing) complete; checkpoint:human-verify awaiting orchestrator approval before plan 10-06
-Status: Awaiting human verification of plan 10-05 (testdata/golden/extract-default.json with 14 canonical entries — 12 mandatory + 2 discretionary; testdata/golden/_staging/extract.json byte-identical staging copy; extract_golden_test.go declares TestGolden_ExtractDefault + TestGolden_ExtractDefault_Staging; tests/bdd/features/extract.feature with 20 scenarios + 1 Scenario Outline × 5 Examples rows; tests/bdd/steps/extract_steps.go declares ExtractContext + InitExtractSteps with 25 step bindings; tests/bdd/steps/algorithms_steps.go wires InitExtractSteps; extract_test.go consolidates TestExtract_WithCutoff + TestExtract_ContextualCutoff into t.Run subtests; make verify-determinism + make test-bdd + make check all green locally; commits e88d018 + fecd6eb + 2fb93e7 on main)
+Plan: 10-06 (documentation finalisation) complete; awaiting Phase 10 verification gate (orchestrator-initiated workflow)
+Status: All six Phase 10 plans landed on main. Plan 10-06 closes the
+phase with docs/extract.md authored from scratch (463 lines), the
+runnable examples/extract-demo/ program (4 sections + stdout meta-
+test + LOAD-BEARING DoS warning third placement), cross-references
+from docs/scorer.md + docs/tuning.md + README.md, llms.txt +
+llms-full.txt sync (no fourth DoS-warning copy), CHANGELOG.md
+[Unreleased] finalised for plans 10-03..10-06, REQUIREMENTS.md
+EXTRACT-01..05 all flipped to Complete, and the deferred-to-10-06
+cluster from plan 10-03 code-reviewer applied (Extract godoc reshape
+86→47 lines + Design Notes trim 42→21 lines + errors.go line-number
+refs dropped). DoS warning placement audit: 3 consumer-facing copies
+(extract.go + docs/extract.md + examples/extract-demo/main.go) + 1
+spec anchor (docs/requirements.md §13.6); llms files reference rather
+than embed. Local make check / make test-bdd / make verify-
+determinism / make verify-llms-sync all green. Push to origin and
+CI green across the cross-platform matrix is the load-bearing pre-
+gate before the verification workflow runs.
 
-Progress: [█████████░] 90% (5 of 6 plans in Phase 10 — plan 10-05 of 6)
+Progress: [██████████] 100% (6 of 6 plans in Phase 10 complete)
 
 ### Phase 10 plan summary
 
@@ -37,7 +53,7 @@ Progress: [█████████░] 90% (5 of 6 plans in Phase 10 — pla
 - ✅ **10-03** Extract core implementation — extract.go Extract body (Q3 validation pipeline + D-11 contextual cutoff + Q4 4-branch scoring loop + D-12 inclusive `>=` + D-16 sort.SliceStable + D-13 limit + Q5 in-line completeness assertion); assertExtractSortKeyComplete unexported helper (reuses ErrInternalInvariantViolated per A6 — NO new sentinel); 24 black-box behavioural tests + 4 white-box assertion tests; coverage extract.go 100% / overall 97.0%. Commit 63c4fc0 on main.
 - ✅ **10-04** ExtractOne + property + fuzz + bench — extract.go ExtractOne body (thin-wrapper appending WithLimit(1)); EXPERIMENTAL marker + runtime placeholder removed; TestExtractOne_StubReturnsError deleted; 7 positive-case ExtractOne tests + TestExtract_WithLimit_MaxInt added; extract_property_test.go (4 properties via testing/quick incl. LOAD-BEARING TestPropExtract_TieBreakingStable, 1007 equal-Score observations); extract_fuzz_test.go (FuzzExtract — 22 seeds, 7-axis fuzz, 88,162 execs / 291 new paths / 0 panics in 5s local run); extract_bench_test.go (6 benchmarks); bench.txt + 60 baseline rows. Q1 (heap-of-K) DEFER (sort within 0.3% of total at K=1000); Q4 (WithBreakdown delta) VALIDATED (+3.3% wall-time, +200 allocs at K=100). Coverage extract.go / extract_options.go 100.0%. Commit 76bc87b on main.
 - ✅ **10-05** Testing finalisation — testdata/golden/extract-default.json (14 entries: 12 mandatory CONTEXT §6 + 2 discretionary D-10 + D-15); testdata/golden/_staging/extract.json; extract_golden_test.go (TestGolden_ExtractDefault + TestGolden_ExtractDefault_Staging following scorer / scan golden shape); tests/bdd/features/extract.feature (20 scenarios + Scenario Outline × 5 — covers all 19 mandatory CONTEXT §7 + 1 discretionary @breakdown nil-Scores companion; consumer-language titles); tests/bdd/steps/extract_steps.go (ExtractContext + InitExtractSteps + 25 step bindings); tests/bdd/steps/algorithms_steps.go wires InitExtractSteps; extract_test.go consolidates TestExtract_WithCutoff and TestExtract_ContextualCutoff into t.Run subtests (closes plan 10-04 test-writer carry-forward C3). 336 BDD scenarios pass (was 316). make verify-determinism + make test-bdd + make check all green; coverage 97.0%. Commits e88d018 + fecd6eb + 2fb93e7 on main.
-- ⏳ **10-06** Documentation finalisation (docs/extract.md + examples/extract-demo/ + README quickstart + llms-sync + CHANGELOG + REQUIREMENTS flip)
+- ✅ **10-06** Documentation finalisation — docs/extract.md authored from scratch (463 lines) using docs/scan.md as the structural template; examples/extract-demo/ runnable demo with 4 sections + stdout meta-test + LOAD-BEARING DoS warning third placement; docs/scorer.md + docs/tuning.md + README.md cross-references added; llms.txt + llms-full.txt fully synced (no fourth DoS-warning copy per plan 10-03 security-reviewer carry-forward); CHANGELOG.md [Unreleased] finalised with entries for plans 10-03..10-06; .planning/REQUIREMENTS.md EXTRACT-01..05 all flipped to Complete; extract.go Extract godoc reshaped 86→47 lines + Design Notes block trimmed 42→21 lines; extract_options.go errors.go line-number refs dropped. Four atomic commits on main: docs(extract) authored + examples(extract) shipped + refactor(extract) godoc reshape + docs(10-06) llms+CHANGELOG+REQUIREMENTS. Local make check + make test-bdd + make verify-determinism + make verify-llms-sync all green.
 
 ## Performance Metrics
 
