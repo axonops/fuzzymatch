@@ -94,8 +94,8 @@ func TestExtract_HappyPath(t *testing.T) {
 //   - Inclusive boundary (D-12): a hit exactly at the cutoff is included.
 //   - Below threshold (D-08):    empty non-nil slice on no-match.
 //   - NaN rejection:             validation error propagates through
-//                                Extract from WithCutoff's option-time
-//                                NaN guard.
+//     Extract from WithCutoff's option-time
+//     NaN guard.
 //
 // Consolidated from the earlier per-shape functions per the plan 10-04
 // test-writer carry-forward C3. Each subtest runs with t.Parallel();

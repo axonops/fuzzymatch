@@ -246,6 +246,7 @@ func runExtractEntry(
 //  7. WithBreakdown — Algo mode             — Hit.Scores has exactly one entry
 //  8. Tag passthrough                       — Choice.Tag round-trips unchanged
 //  9. Empty query                           — lenient scoring, no validation err
+//
 // 10. Cutoff inclusive boundary             — D-12 `>=` inclusive
 // 11. Contextual cutoff — Scorer fallback   — uses Scorer.Threshold()
 // 12. Contextual cutoff — Algo fallback     — uses 0.0 (return all)

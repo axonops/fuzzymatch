@@ -361,7 +361,7 @@ func (ec *ExtractContext) extractErrorMentionsIndexAndIndex(i, j int) error {
 // Step regex: `^the Extract result has at most (\d+) hits?$`
 func (ec *ExtractContext) extractResultHasAtMostNHits(n int) error {
 	if len(ec.hits) > n {
-		return fmt.Errorf("Extract result has %d hits; want at most %d", len(ec.hits), n)
+		return fmt.Errorf("extract result has %d hits; want at most %d", len(ec.hits), n)
 	}
 	return nil
 }
@@ -371,7 +371,7 @@ func (ec *ExtractContext) extractResultHasAtMostNHits(n int) error {
 // Step regex: `^the Extract result has (\d+) hits?$`
 func (ec *ExtractContext) extractResultHasNHits(n int) error {
 	if len(ec.hits) != n {
-		return fmt.Errorf("Extract result has %d hits; want %d", len(ec.hits), n)
+		return fmt.Errorf("extract result has %d hits; want %d", len(ec.hits), n)
 	}
 	return nil
 }
@@ -414,7 +414,7 @@ func (ec *ExtractContext) extractHitsAreOrderedByAscendingIndexOnTies() error {
 // Step regex: `^the top Extract hit has Choice\.Name "([^"]*)"$`
 func (ec *ExtractContext) topExtractHitHasChoiceName(name string) error {
 	if len(ec.hits) == 0 {
-		return fmt.Errorf("Extract result is empty; cannot check top hit Choice.Name")
+		return fmt.Errorf("extract result is empty; cannot check top hit Choice.Name")
 	}
 	if ec.hits[0].Choice.Name != name {
 		return fmt.Errorf("top hit Choice.Name = %q; want %q", ec.hits[0].Choice.Name, name)
@@ -427,7 +427,7 @@ func (ec *ExtractContext) topExtractHitHasChoiceName(name string) error {
 // Step regex: `^the Extract hit at position (\d+) has Index (\d+)$`
 func (ec *ExtractContext) extractHitAtPositionHasIndex(pos, want int) error {
 	if pos < 0 || pos >= len(ec.hits) {
-		return fmt.Errorf("Extract result has %d hits; cannot access position %d", len(ec.hits), pos)
+		return fmt.Errorf("extract result has %d hits; cannot access position %d", len(ec.hits), pos)
 	}
 	if ec.hits[pos].Index != want {
 		return fmt.Errorf("hits[%d].Index = %d; want %d", pos, ec.hits[pos].Index, want)
@@ -441,7 +441,7 @@ func (ec *ExtractContext) extractHitAtPositionHasIndex(pos, want int) error {
 // Step regex: `^the Extract hit at position (\d+) has Choice\.Tag "([^"]*)"$`
 func (ec *ExtractContext) extractHitAtPositionHasChoiceTag(pos int, want string) error {
 	if pos < 0 || pos >= len(ec.hits) {
-		return fmt.Errorf("Extract result has %d hits; cannot access position %d", len(ec.hits), pos)
+		return fmt.Errorf("extract result has %d hits; cannot access position %d", len(ec.hits), pos)
 	}
 	got := fmt.Sprintf("%v", ec.hits[pos].Choice.Tag)
 	if got != want {
@@ -456,7 +456,7 @@ func (ec *ExtractContext) extractHitAtPositionHasChoiceTag(pos int, want string)
 // Step regex: `^the Extract hit at position (\d+) has Scores populated$`
 func (ec *ExtractContext) extractHitAtPositionHasScoresPopulated(pos int) error {
 	if pos < 0 || pos >= len(ec.hits) {
-		return fmt.Errorf("Extract result has %d hits; cannot access position %d", len(ec.hits), pos)
+		return fmt.Errorf("extract result has %d hits; cannot access position %d", len(ec.hits), pos)
 	}
 	if ec.hits[pos].Scores == nil {
 		return fmt.Errorf("hits[%d].Scores is nil; want populated map", pos)
@@ -472,7 +472,7 @@ func (ec *ExtractContext) extractHitAtPositionHasScoresPopulated(pos int) error 
 // Step regex: `^the Extract hit at position (\d+) has Scores nil$`
 func (ec *ExtractContext) extractHitAtPositionHasScoresNil(pos int) error {
 	if pos < 0 || pos >= len(ec.hits) {
-		return fmt.Errorf("Extract result has %d hits; cannot access position %d", len(ec.hits), pos)
+		return fmt.Errorf("extract result has %d hits; cannot access position %d", len(ec.hits), pos)
 	}
 	if ec.hits[pos].Scores != nil {
 		return fmt.Errorf("hits[%d].Scores = %v; want nil (no WithBreakdown)", pos, ec.hits[pos].Scores)
