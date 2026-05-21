@@ -6,6 +6,7 @@
 
 # Go build/test artefacts
 coverage.out
+coverage_*.out
 coverage.html
 bench.txt.new
 *.test
