@@ -1,0 +1,418 @@
+{
+  "_metadata": {
+    "phase": 10,
+    "signature": "ExtractDefault-2026-05-22"
+  },
+  "entries": [
+    {
+      "description": "Identity match",
+      "config": {
+        "algo": "Levenshtein"
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "hello"
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Top-N from one query against many choices",
+      "config": {
+        "scorer_name": "DefaultScorer"
+      },
+      "query": "user_id",
+      "choices": [
+        {
+          "name": "userId"
+        },
+        {
+          "name": "unrelated"
+        },
+        {
+          "name": "USER_ID"
+        }
+      ],
+      "hits": [
+        {
+          "score": 0.9999999999999999,
+          "index": 0,
+          "choice": {
+            "name": "userId"
+          }
+        },
+        {
+          "score": 0.9999999999999999,
+          "index": 2,
+          "choice": {
+            "name": "USER_ID"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Cutoff above all scores returns empty non-nil slice",
+      "config": {
+        "algo": "Levenshtein",
+        "cutoff": 0.99
+      },
+      "query": "zzzzzzzzz",
+      "choices": [
+        {
+          "name": "userId"
+        },
+        {
+          "name": "completely-unrelated-xyz"
+        }
+      ],
+      "hits": []
+    },
+    {
+      "description": "Limit truncates to top-N after sort",
+      "config": {
+        "algo": "Levenshtein",
+        "limit": 2
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "completely-different-aaa"
+        },
+        {
+          "name": "hello"
+        },
+        {
+          "name": "completely-different-bbb"
+        },
+        {
+          "name": "hell"
+        },
+        {
+          "name": "hellp"
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 1,
+          "choice": {
+            "name": "hello"
+          }
+        },
+        {
+          "score": 0.8,
+          "index": 3,
+          "choice": {
+            "name": "hell"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Equal scores ordered by ascending Index",
+      "config": {
+        "algo": "Levenshtein",
+        "cutoff": 0
+      },
+      "query": "x",
+      "choices": [
+        {
+          "name": "y"
+        },
+        {
+          "name": "z"
+        }
+      ],
+      "hits": [
+        {
+          "score": 0,
+          "index": 0,
+          "choice": {
+            "name": "y"
+          }
+        },
+        {
+          "score": 0,
+          "index": 1,
+          "choice": {
+            "name": "z"
+          }
+        }
+      ]
+    },
+    {
+      "description": "WithBreakdown in Scorer mode populates Scores with all algorithms",
+      "config": {
+        "scorer_name": "DefaultScorer",
+        "breakdown": true
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "hello"
+        }
+      ],
+      "hits": [
+        {
+          "score": 0.9999999999999999,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          },
+          "scores": {
+            "DamerauLevenshteinOSA": 1,
+            "DoubleMetaphone": 1,
+            "JaroWinkler": 1,
+            "QGramJaccard": 1,
+            "SorensenDice": 1,
+            "TokenJaccard": 1
+          }
+        }
+      ]
+    },
+    {
+      "description": "WithBreakdown in Algo mode populates Scores with one entry",
+      "config": {
+        "algo": "Levenshtein",
+        "breakdown": true
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "hello"
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          },
+          "scores": {
+            "Levenshtein": 1
+          }
+        }
+      ]
+    },
+    {
+      "description": "Tag values round-trip unchanged from Choice to Hit",
+      "config": {
+        "algo": "Levenshtein"
+      },
+      "query": "x",
+      "choices": [
+        {
+          "name": "x",
+          "tag": 42
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 0,
+          "choice": {
+            "name": "x",
+            "tag": 42
+          }
+        }
+      ]
+    },
+    {
+      "description": "Empty query is lenient — algorithm rule applies",
+      "config": {
+        "algo": "Levenshtein",
+        "cutoff": 0
+      },
+      "query": "",
+      "choices": [
+        {
+          "name": "hello"
+        }
+      ],
+      "hits": [
+        {
+          "score": 0,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Hit exactly at the cutoff is included",
+      "config": {
+        "algo": "Levenshtein",
+        "cutoff": 1
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "hello"
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Missing cutoff in Scorer mode falls back to Scorer threshold",
+      "config": {
+        "scorer_name": "DefaultScorer"
+      },
+      "query": "user_id",
+      "choices": [
+        {
+          "name": "user_id"
+        },
+        {
+          "name": "userId"
+        },
+        {
+          "name": "completely-unrelated"
+        }
+      ],
+      "hits": [
+        {
+          "score": 0.9999999999999999,
+          "index": 0,
+          "choice": {
+            "name": "user_id"
+          }
+        },
+        {
+          "score": 0.9999999999999999,
+          "index": 1,
+          "choice": {
+            "name": "userId"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Missing cutoff in Algo mode falls back to zero",
+      "config": {
+        "algo": "Levenshtein"
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "hello"
+        },
+        {
+          "name": "world"
+        },
+        {
+          "name": "completely-unrelated"
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          }
+        },
+        {
+          "score": 0.19999999999999996,
+          "index": 1,
+          "choice": {
+            "name": "world"
+          }
+        },
+        {
+          "score": 0.15000000000000002,
+          "index": 2,
+          "choice": {
+            "name": "completely-unrelated"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Explicit cutoff overrides the Scorer threshold",
+      "config": {
+        "scorer_name": "DefaultScorer",
+        "cutoff": 0
+      },
+      "query": "hello",
+      "choices": [
+        {
+          "name": "hello"
+        },
+        {
+          "name": "world"
+        }
+      ],
+      "hits": [
+        {
+          "score": 0.9999999999999999,
+          "index": 0,
+          "choice": {
+            "name": "hello"
+          }
+        },
+        {
+          "score": 0.11111111111111109,
+          "index": 1,
+          "choice": {
+            "name": "world"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Duplicate Choice names with distinct Tags both appear",
+      "config": {
+        "algo": "Levenshtein",
+        "cutoff": 0
+      },
+      "query": "id",
+      "choices": [
+        {
+          "name": "id",
+          "tag": "users-table"
+        },
+        {
+          "name": "id",
+          "tag": "orders-table"
+        }
+      ],
+      "hits": [
+        {
+          "score": 1,
+          "index": 0,
+          "choice": {
+            "name": "id",
+            "tag": "users-table"
+          }
+        },
+        {
+          "score": 1,
+          "index": 1,
+          "choice": {
+            "name": "id",
+            "tag": "orders-table"
+          }
+        }
+      ]
+    }
+  ]
+}

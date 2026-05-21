@@ -88,52 +88,73 @@ func TestExtract_HappyPath(t *testing.T) {
 	}
 }
 
-// TestExtract_WithCutoff_InclusiveBoundary exercises D-12: a score
-// exactly equal to the cutoff is INCLUDED. We compute a known-good
-// Levenshtein score (1.0 — exact match) and set Cutoff to 1.0; the
-// Hit must appear.
-func TestExtract_WithCutoff_InclusiveBoundary(t *testing.T) {
+// TestExtract_WithCutoff exercises the WithCutoff behavioural cluster
+// in a single test with named t.Run subtests:
+//
+//   - Inclusive boundary (D-12): a hit exactly at the cutoff is included.
+//   - Below threshold (D-08):    empty non-nil slice on no-match.
+//   - NaN rejection:             validation error propagates through
+//                                Extract from WithCutoff's option-time
+//                                NaN guard.
+//
+// Consolidated from the earlier per-shape functions per the plan 10-04
+// test-writer carry-forward C3. Each subtest runs with t.Parallel();
+// the cluster shares the dissimilarity choices fixture where useful.
+func TestExtract_WithCutoff(t *testing.T) {
 	t.Parallel()
-	choices := []fuzzymatch.Choice{{Name: "hello"}}
-	hits, err := fuzzymatch.Extract("hello", choices,
-		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
-		fuzzymatch.WithCutoff(1.0),
-	)
-	if err != nil {
-		t.Fatalf("Extract: %v", err)
-	}
-	if len(hits) != 1 {
-		t.Fatalf("Extract(cutoff=1.0, identity-pair): got %d hits; want 1 (D-12 inclusive boundary)", len(hits))
-	}
-	if hits[0].Score != 1.0 {
-		t.Errorf("hits[0].Score = %v; want 1.0 (Levenshtein identity)", hits[0].Score)
-	}
-}
 
-// TestExtract_WithCutoff_BelowThreshold exercises D-08: when no
-// choice passes the cutoff, Extract returns []Hit{} (non-nil empty
-// slice, never nil). Uses raw single-algorithm mode (no normalisation)
-// so the dissimilar pair scores well below 1.0 and the strict 0.99
-// cutoff genuinely rejects every choice.
-func TestExtract_WithCutoff_BelowThreshold(t *testing.T) {
-	t.Parallel()
-	choices := []fuzzymatch.Choice{
-		{Name: "userId"},
-		{Name: "completely-unrelated-xyz"},
-	}
-	hits, err := fuzzymatch.Extract("zzzzzzzzz", choices,
-		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
-		fuzzymatch.WithCutoff(0.99),
-	)
-	if err != nil {
-		t.Fatalf("Extract: %v", err)
-	}
-	if hits == nil {
-		t.Fatal("hits is nil; want non-nil empty slice per D-08")
-	}
-	if len(hits) != 0 {
-		t.Errorf("hits = %v; want empty slice (cutoff too high)", hits)
-	}
+	t.Run("inclusive boundary includes hit at cutoff", func(t *testing.T) {
+		t.Parallel()
+		choices := []fuzzymatch.Choice{{Name: "hello"}}
+		hits, err := fuzzymatch.Extract("hello", choices,
+			fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+			fuzzymatch.WithCutoff(1.0),
+		)
+		if err != nil {
+			t.Fatalf("Extract: %v", err)
+		}
+		if len(hits) != 1 {
+			t.Fatalf("Extract(cutoff=1.0, identity-pair): got %d hits; want 1 (D-12 inclusive boundary)", len(hits))
+		}
+		if hits[0].Score != 1.0 {
+			t.Errorf("hits[0].Score = %v; want 1.0 (Levenshtein identity)", hits[0].Score)
+		}
+	})
+
+	t.Run("no choice passes cutoff returns empty non-nil slice", func(t *testing.T) {
+		t.Parallel()
+		choices := []fuzzymatch.Choice{
+			{Name: "userId"},
+			{Name: "completely-unrelated-xyz"},
+		}
+		hits, err := fuzzymatch.Extract("zzzzzzzzz", choices,
+			fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+			fuzzymatch.WithCutoff(0.99),
+		)
+		if err != nil {
+			t.Fatalf("Extract: %v", err)
+		}
+		if hits == nil {
+			t.Fatal("hits is nil; want non-nil empty slice per D-08")
+		}
+		if len(hits) != 0 {
+			t.Errorf("hits = %v; want empty slice (cutoff too high)", hits)
+		}
+	})
+
+	t.Run("NaN cutoff returns ErrInvalidCutoff through Extract", func(t *testing.T) {
+		t.Parallel()
+		_, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}},
+			fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+			fuzzymatch.WithCutoff(math.NaN()),
+		)
+		if err == nil {
+			t.Fatal("expected ErrInvalidCutoff; got nil")
+		}
+		if !errors.Is(err, fuzzymatch.ErrInvalidCutoff) {
+			t.Errorf("errors.Is(err, ErrInvalidCutoff) = false; err = %v", err)
+		}
+	})
 }
 
 // TestExtract_WithLimit_Zero_Unlimited exercises D-13: WithLimit(0)
@@ -334,51 +355,57 @@ func TestExtract_WithAlgo_WithBreakdown_SingleEntryMap(t *testing.T) {
 	}
 }
 
-// TestExtract_ContextualCutoff_Scorer exercises D-11 Scorer fallback:
-// when WithCutoff is absent and WithScorer is set, the effective
-// cutoff is s.Threshold(). We construct a Scorer with threshold 1.0
-// (only exact matches pass) and verify only the identity-pair Hit
-// is emitted.
-func TestExtract_ContextualCutoff_Scorer(t *testing.T) {
+// TestExtract_ContextualCutoff exercises D-11's two fallback shapes
+// for the effective cutoff when WithCutoff is absent:
+//
+//   - Scorer mode: effective cutoff is Scorer.Threshold().
+//   - Algo mode:   effective cutoff is 0.0 (return everything sorted).
+//
+// Consolidated from the earlier per-mode functions into a single test
+// with named t.Run subtests so the cluster shares its setup helpers
+// and the per-subtest expectations sit next to each other (plan 10-04
+// test-writer carry-forward C3). Each subtest still uses t.Parallel().
+func TestExtract_ContextualCutoff(t *testing.T) {
 	t.Parallel()
-	s := thresholdScorer(t, 1.0) // only score == 1.0 passes
-	choices := []fuzzymatch.Choice{
-		{Name: "hello"}, // identity → score 1.0 → passes
-		{Name: "world"}, // dissimilar → score < 1.0 → filtered
-	}
-	hits, err := fuzzymatch.Extract("hello", choices,
-		fuzzymatch.WithScorer(s),
-	)
-	if err != nil {
-		t.Fatalf("Extract: %v", err)
-	}
-	if len(hits) != 1 {
-		t.Fatalf("Extract(threshold=1.0): got %d hits; want 1 (only identity passes)", len(hits))
-	}
-	if hits[0].Choice.Name != "hello" {
-		t.Errorf("hits[0].Choice.Name = %q; want %q", hits[0].Choice.Name, "hello")
-	}
-}
 
-// TestExtract_ContextualCutoff_Algo exercises D-11 single-algo
-// fallback: when WithCutoff is absent and WithAlgorithmID is set,
-// the effective cutoff is 0.0 — every choice is returned, sorted.
-func TestExtract_ContextualCutoff_Algo(t *testing.T) {
-	t.Parallel()
-	choices := []fuzzymatch.Choice{
-		{Name: "hello"},
-		{Name: "world"},
-		{Name: "completely-unrelated"},
-	}
-	hits, err := fuzzymatch.Extract("hello", choices,
-		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
-	)
-	if err != nil {
-		t.Fatalf("Extract: %v", err)
-	}
-	if len(hits) != 3 {
-		t.Errorf("Extract(no cutoff, algo mode): got %d hits; want 3 (D-11 default cutoff=0.0 returns all)", len(hits))
-	}
+	t.Run("Scorer mode falls back to Scorer.Threshold", func(t *testing.T) {
+		t.Parallel()
+		s := thresholdScorer(t, 1.0) // only score == 1.0 passes
+		choices := []fuzzymatch.Choice{
+			{Name: "hello"}, // identity → score 1.0 → passes
+			{Name: "world"}, // dissimilar → score < 1.0 → filtered
+		}
+		hits, err := fuzzymatch.Extract("hello", choices,
+			fuzzymatch.WithScorer(s),
+		)
+		if err != nil {
+			t.Fatalf("Extract: %v", err)
+		}
+		if len(hits) != 1 {
+			t.Fatalf("Extract(threshold=1.0): got %d hits; want 1 (only identity passes)", len(hits))
+		}
+		if hits[0].Choice.Name != "hello" {
+			t.Errorf("hits[0].Choice.Name = %q; want %q", hits[0].Choice.Name, "hello")
+		}
+	})
+
+	t.Run("Algo mode falls back to zero", func(t *testing.T) {
+		t.Parallel()
+		choices := []fuzzymatch.Choice{
+			{Name: "hello"},
+			{Name: "world"},
+			{Name: "completely-unrelated"},
+		}
+		hits, err := fuzzymatch.Extract("hello", choices,
+			fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
+		)
+		if err != nil {
+			t.Fatalf("Extract: %v", err)
+		}
+		if len(hits) != 3 {
+			t.Errorf("Extract(no cutoff, algo mode): got %d hits; want 3 (D-11 default cutoff=0.0 returns all)", len(hits))
+		}
+	})
 }
 
 // TestExtract_CutoffOverridesThreshold exercises D-10: WithCutoff
@@ -660,25 +687,6 @@ func TestExtract_OptionValidationErrorPropagation(t *testing.T) {
 	}
 	if !errors.Is(err, fuzzymatch.ErrInvalidLimit) {
 		t.Errorf("errors.Is(err, ErrInvalidLimit) = false; err = %v", err)
-	}
-}
-
-// TestExtract_WithCutoff_NaN_ReturnsErrInvalidCutoff exercises the
-// black-box option-rejection path for a NaN cutoff value through a
-// real Extract call. The NaN guard fires inside WithCutoff's
-// option-time validation; applyOpts short-circuits before the
-// scoring loop runs.
-func TestExtract_WithCutoff_NaN_ReturnsErrInvalidCutoff(t *testing.T) {
-	t.Parallel()
-	_, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}},
-		fuzzymatch.WithAlgorithmID(fuzzymatch.AlgoLevenshtein),
-		fuzzymatch.WithCutoff(math.NaN()),
-	)
-	if err == nil {
-		t.Fatal("expected ErrInvalidCutoff; got nil")
-	}
-	if !errors.Is(err, fuzzymatch.ErrInvalidCutoff) {
-		t.Errorf("errors.Is(err, ErrInvalidCutoff) = false; err = %v", err)
 	}
 }
 
