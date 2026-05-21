@@ -64,6 +64,15 @@ func sentinelCases() []struct {
 		{"ErrMissingThreshold", fuzzymatch.ErrMissingThreshold},
 		// Phase 8.5 sentinels — typed-panic value for library bugs.
 		{"ErrInternalInvariantViolated", fuzzymatch.ErrInternalInvariantViolated},
+		// Phase 8.5 R2 sentinel — Smith-Waterman-Gotoh parameter guard.
+		{"ErrInvalidSWGParam", fuzzymatch.ErrInvalidSWGParam},
+		// Phase 10 sentinels — Extract / ExtractOne validation surface
+		// per 10-CONTEXT.md §1 D-04 + §2 D-12 + §3 D-13 + §3 D-14.
+		{"ErrInvalidCutoff", fuzzymatch.ErrInvalidCutoff},
+		{"ErrInvalidLimit", fuzzymatch.ErrInvalidLimit},
+		{"ErrInvalidChoice", fuzzymatch.ErrInvalidChoice},
+		{"ErrMissingScorer", fuzzymatch.ErrMissingScorer},
+		{"ErrConflictingScorer", fuzzymatch.ErrConflictingScorer},
 	}
 }
 
@@ -240,5 +249,116 @@ func TestSentinels_NotNil(t *testing.T) {
 				t.Errorf("%s is nil — must be initialised via errors.New", c.name)
 			}
 		})
+	}
+}
+
+// extractSentinelCases enumerates the five Phase 10 Extract /
+// ExtractOne validation sentinels per 10-CONTEXT.md §1 D-04 + §2 D-12
+// + §3 D-13 + §3 D-14. The plan 10-01 acceptance gate is that every
+// sentinel has a distinct identity (errors.Is is reflexive on the
+// sentinel and rejects every other sentinel), the "fuzzymatch: "
+// prefix is preserved, and the canonical message strings match the
+// declarations in errors.go.
+func extractSentinelCases() []struct {
+	name    string
+	err     error
+	message string
+} {
+	return []struct {
+		name    string
+		err     error
+		message string
+	}{
+		{
+			name:    "ErrInvalidCutoff",
+			err:     fuzzymatch.ErrInvalidCutoff,
+			message: "fuzzymatch: invalid cutoff (must be finite, in [0.0, 1.0])",
+		},
+		{
+			name:    "ErrInvalidLimit",
+			err:     fuzzymatch.ErrInvalidLimit,
+			message: "fuzzymatch: invalid limit (must be non-negative; 0 means unlimited)",
+		},
+		{
+			name:    "ErrInvalidChoice",
+			err:     fuzzymatch.ErrInvalidChoice,
+			message: "fuzzymatch: invalid choice (empty Name)",
+		},
+		{
+			name:    "ErrMissingScorer",
+			err:     fuzzymatch.ErrMissingScorer,
+			message: "fuzzymatch: missing scoring option (pass WithScorer or WithAlgo to Extract)",
+		},
+		{
+			name:    "ErrConflictingScorer",
+			err:     fuzzymatch.ErrConflictingScorer,
+			message: "fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgo but not both)",
+		},
+	}
+}
+
+// TestExtractSentinels_Distinct asserts every Phase 10 Extract sentinel
+// is reflexively errors.Is-equal to itself and pairwise distinct from
+// every other Extract sentinel. Five identities + C(5,2) = 10 distinct
+// pairs. The canonical-message gate also confirms the
+// "fuzzymatch: " prefix is preserved on each.
+func TestExtractSentinels_Distinct(t *testing.T) {
+	cases := extractSentinelCases()
+	const prefix = "fuzzymatch: "
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.err == nil {
+				t.Fatalf("%s is nil — Phase 10 sentinel missing from errors.go", c.name)
+			}
+			if !errors.Is(c.err, c.err) {
+				t.Errorf("errors.Is(%s, %s) = false; want true (sentinel identity)", c.name, c.name)
+			}
+			if got := c.err.Error(); got != c.message {
+				t.Errorf("%s.Error() = %q; want %q (canonical message)", c.name, got, c.message)
+			}
+			if !strings.HasPrefix(c.err.Error(), prefix) {
+				t.Errorf("%s.Error() = %q; must begin with %q", c.name, c.err.Error(), prefix)
+			}
+		})
+	}
+	// Pairwise distinctness — guards against accidental aliasing
+	// (e.g. `var ErrInvalidCutoff = ErrInvalidThreshold` slip).
+	for i, a := range cases {
+		for j, b := range cases {
+			if i == j {
+				continue
+			}
+			if errors.Is(a.err, b.err) {
+				t.Errorf("errors.Is(%s, %s) = true; Phase 10 sentinels must be pairwise distinct", a.name, b.name)
+			}
+		}
+	}
+}
+
+// TestExtractSentinels_JoinDiscrimination asserts the errors.Join
+// collect-all behaviour documented in ErrInvalidChoice's godoc. Go
+// 1.20+ errors.Is walks Unwrap() []error so a joined error wrapping
+// multiple offending-index errors still discriminates as
+// ErrInvalidChoice. Plan 10-03's Choice.Name validation surface
+// produces exactly this shape (per Phase 9 D-03 precedent applied to
+// Phase 10 D-14).
+func TestExtractSentinels_JoinDiscrimination(t *testing.T) {
+	t.Parallel()
+	// Simulate the plan 10-03 collect-all idiom: two offending
+	// indices, each wrapping ErrInvalidChoice with a context string
+	// citing the offending index.
+	e1 := fmt.Errorf("invalid choice at index %d: empty name: %w", 0, fuzzymatch.ErrInvalidChoice)
+	e2 := fmt.Errorf("invalid choice at index %d: empty name: %w", 3, fuzzymatch.ErrInvalidChoice)
+	joined := errors.Join(e1, e2)
+	if joined == nil {
+		t.Fatal("errors.Join(e1, e2) returned nil; expected non-nil joined error")
+	}
+	if !errors.Is(joined, fuzzymatch.ErrInvalidChoice) {
+		t.Errorf("errors.Is(joined, ErrInvalidChoice) = false; expected true via Go 1.20+ Unwrap() []error walking")
+	}
+	// Sanity: the joined error must NOT spuriously match another
+	// Phase 10 sentinel.
+	if errors.Is(joined, fuzzymatch.ErrInvalidCutoff) {
+		t.Error("errors.Is(joined, ErrInvalidCutoff) = true; joined ErrInvalidChoice chain must not spuriously match other sentinels")
 	}
 }
