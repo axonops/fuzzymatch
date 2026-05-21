@@ -293,27 +293,26 @@ var ErrInvalidSWGParam = errors.New("fuzzymatch: invalid Smith-Waterman-Gotoh pa
 //
 // Common causes: passing a percentage value (e.g. 85.0) in the
 // mistaken belief that the cutoff is in [0, 100]; passing a NaN
-// computed by an upstream arithmetic step; passing a negative tuning
-// parameter inadvertently; forgetting that NaN compares false to both
-// boundary checks so a naive range guard alone fails to reject it.
+// computed by an upstream arithmetic step.
 //
 // Resolution: pass a value in [0.0, 1.0] (e.g. 0.85). For the
 // contextual default behaviour — falling back to the Scorer's
 // threshold or 0.0 depending on whether WithScorer or WithAlgo is set
 // — omit WithCutoff entirely per Phase 10 D-11; see Extract godoc for
-// the contextual default rule.
-//
-// Discriminate via errors.Is(err, fuzzymatch.ErrInvalidCutoff); never
-// match the error message string.
+// the contextual default rule. Discriminate via
+// errors.Is(err, fuzzymatch.ErrInvalidCutoff); never match the error
+// message string.
 //
 // Example:
 //
-//	_, err := fuzzymatch.Extract(query, choices,
-//	    fuzzymatch.WithScorer(s),
-//	    fuzzymatch.WithCutoff(0.85),
+//	_, err := fuzzymatch.Extract(
+//	    "query",
+//	    []fuzzymatch.Choice{{Name: "candidate"}},
+//	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
+//	    fuzzymatch.WithCutoff(85.0), // INVALID — percentages must be in [0.0, 1.0]
 //	)
 //	if errors.Is(err, fuzzymatch.ErrInvalidCutoff) {
-//	    // diagnostic
+//	    // pass 0.85, not 85.0
 //	}
 var ErrInvalidCutoff = errors.New("fuzzymatch: invalid cutoff (must be finite, in [0.0, 1.0])")
 
@@ -325,27 +324,26 @@ var ErrInvalidCutoff = errors.New("fuzzymatch: invalid cutoff (must be finite, i
 //
 // Common causes: passing a negative value (typo or off-by-one);
 // passing the result of a computed expression without clamping (e.g.
-// `WithLimit(userRequested - 1)` where userRequested could be 0);
-// confusion with a 1-indexed "show N matches starting from offset 0"
-// pattern.
+// `WithLimit(userRequested - 1)` where userRequested could be 0).
 //
 // Resolution: pass 0 for unlimited (the default behaviour — equivalent
 // to omitting WithLimit entirely) or a positive integer for the cap.
 // WithLimit(N) where N exceeds the cutoff-passing match count returns
 // all matches without error and without padding — over-specifying the
-// limit is harmless.
-//
-// Discriminate via errors.Is(err, fuzzymatch.ErrInvalidLimit); never
-// match the error message string.
+// limit is harmless. Discriminate via
+// errors.Is(err, fuzzymatch.ErrInvalidLimit); never match the error
+// message string.
 //
 // Example:
 //
-//	_, err := fuzzymatch.Extract(query, choices,
-//	    fuzzymatch.WithScorer(s),
-//	    fuzzymatch.WithLimit(5),
+//	_, err := fuzzymatch.Extract(
+//	    "query",
+//	    []fuzzymatch.Choice{{Name: "candidate"}},
+//	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
+//	    fuzzymatch.WithLimit(-1), // INVALID — must be >= 0
 //	)
 //	if errors.Is(err, fuzzymatch.ErrInvalidLimit) {
-//	    // diagnostic
+//	    // pass 0 for unlimited or a positive cap
 //	}
 var ErrInvalidLimit = errors.New("fuzzymatch: invalid limit (must be non-negative; 0 means unlimited)")
 
@@ -373,14 +371,18 @@ var ErrInvalidLimit = errors.New("fuzzymatch: invalid limit (must be non-negativ
 // errors.As to extract the offending indices for upstream diagnostics.
 // Choice.Tag is never stringified into the error chain (security
 // guarantee per Choice.Tag godoc) — only the int index appears.
-//
 // Discriminate via errors.Is(err, fuzzymatch.ErrInvalidChoice); never
 // match the error message string.
 //
 // Example:
 //
-//	_, err := fuzzymatch.Extract(query, choices,
-//	    fuzzymatch.WithScorer(s),
+//	_, err := fuzzymatch.Extract(
+//	    "query",
+//	    []fuzzymatch.Choice{
+//	        {Name: "valid"},
+//	        {Name: ""},        // INVALID — empty Name
+//	    },
+//	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
 //	)
 //	if errors.Is(err, fuzzymatch.ErrInvalidChoice) {
 //	    // err wraps every offending index via errors.Join — Go 1.20+
@@ -406,17 +408,18 @@ var ErrInvalidChoice = errors.New("fuzzymatch: invalid choice (empty Name)")
 // opinionated default (six-algorithm composition baked in), or
 // WithAlgo(fuzzymatch.AlgoLevenshtein) for single-algorithm mode.
 // Cutoff defaults contextually based on which is set (D-11).
-//
 // Discriminate via errors.Is(err, fuzzymatch.ErrMissingScorer); never
 // match the error message string.
 //
 // Example:
 //
-//	_, err := fuzzymatch.Extract(query, choices,
-//	    // no WithScorer, no WithAlgo
+//	_, err := fuzzymatch.Extract(
+//	    "query",
+//	    []fuzzymatch.Choice{{Name: "candidate"}},
+//	    // INVALID — no WithScorer, no WithAlgo
 //	)
 //	if errors.Is(err, fuzzymatch.ErrMissingScorer) {
-//	    // diagnostic
+//	    // pass WithScorer(DefaultScorer()) or WithAlgo(AlgoLevenshtein)
 //	}
 var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass WithScorer or WithAlgo to Extract)")
 
@@ -433,18 +436,19 @@ var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass With
 // Resolution: choose one scoring path per Extract call. If a
 // composition pipeline genuinely needs both single-algo and composite
 // modes, branch on the consumer's intent at the call site and pass
-// the appropriate option to each branch.
-//
-// Discriminate via errors.Is(err, fuzzymatch.ErrConflictingScorer);
-// never match the error message string.
+// the appropriate option to each branch. Discriminate via
+// errors.Is(err, fuzzymatch.ErrConflictingScorer); never match the
+// error message string.
 //
 // Example:
 //
-//	_, err := fuzzymatch.Extract(query, choices,
-//	    fuzzymatch.WithScorer(s),
-//	    fuzzymatch.WithAlgo(fuzzymatch.AlgoLevenshtein), // conflict
+//	_, err := fuzzymatch.Extract(
+//	    "query",
+//	    []fuzzymatch.Choice{{Name: "candidate"}},
+//	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
+//	    fuzzymatch.WithAlgo(fuzzymatch.AlgoLevenshtein), // INVALID — conflict
 //	)
 //	if errors.Is(err, fuzzymatch.ErrConflictingScorer) {
-//	    // diagnostic
+//	    // pick one scoring path per Extract call
 //	}
 var ErrConflictingScorer = errors.New("fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgo but not both)")

@@ -119,6 +119,11 @@ import "errors"
 //	    {Name: "userId",  Tag: column2},
 //	}
 //
+// Tag is optional. When consumers do not need per-Choice metadata, the
+// bare-Name form is canonical:
+//
+//	choices := []fuzzymatch.Choice{{Name: "user_id"}, {Name: "userId"}}
+//
 // Concurrency: Choice is a plain data struct with no methods and no
 // internal synchronisation. Consumers are responsible for not mutating
 // a Choice that Extract is currently reading.
@@ -201,11 +206,12 @@ type Hit struct {
 	// SPEC OVERRIDE (Phase 10): map[fuzzymatch.AlgoID]float64 (typed
 	// enum keys) per 10-CONTEXT.md §1 D-03. Iteration order is
 	// non-deterministic per Go map semantics; consumers requiring
-	// stable order MUST sort the keys themselves (typically via
-	// fuzzymatch.AlgoIDs() then key-lookup). In WithAlgo +
-	// WithBreakdown mode the map carries exactly one entry (the
-	// chosen AlgoID); in WithScorer + WithBreakdown mode the map
-	// carries one entry per algorithm in the Scorer's composition.
+	// stable order sort the AlgoID keys present in this map (e.g.
+	// via slices.SortedFunc on the consumer's known algorithm-set
+	// order). In WithAlgo + WithBreakdown mode the map carries
+	// exactly one entry (the chosen AlgoID); in WithScorer +
+	// WithBreakdown mode the map carries one entry per algorithm in
+	// the Scorer's composition.
 	Scores map[AlgoID]float64
 }
 
@@ -234,13 +240,13 @@ type ExtractOption func(*extractConfig) error
 // desc, Index asc) per 10-CONTEXT.md D-16; a non-nil empty slice is
 // returned when no choices pass the effective cutoff (D-08).
 //
-// DoS warning [LOAD-BEARING for EXTRACT-05; final wording lands in
-// plan 10-05 with security-reviewer sign-off]: Extract evaluates every
-// choice; its worst-case time is O(|choices| · per-pair scoring cost).
-// Consumers exposing Extract to untrusted input (e.g. as a search
-// endpoint backend) MUST cap |choices| and the Scorer's algorithm
-// cardinality, AND should apply a wall-clock budget to the call. See
-// docs/extract.md "Security considerations" once plan 10-05 lands.
+// DoS warning: Extract evaluates every choice; its worst-case time is
+// O(|choices| · per-pair scoring cost). Consumers exposing Extract to
+// untrusted input (e.g. as a search endpoint backend) MUST cap
+// |choices| and the Scorer's algorithm cardinality before calling
+// Extract, AND should apply a wall-clock deadline via context
+// cancellation or an explicit timeout wrapper. See docs/extract.md
+// "Security considerations" for concrete cap recommendations.
 //
 // Exactly one of WithScorer and WithAlgo must be passed (D-04) —
 // ErrMissingScorer if neither, ErrConflictingScorer if both. Cutoff
@@ -250,6 +256,20 @@ type ExtractOption func(*extractConfig) error
 // Empty Choice.Name is strict (collect-all via errors.Join per D-14);
 // empty query is lenient (the underlying algorithm's per-input
 // empty-string rule applies per D-14 + 10-RESEARCH.md Pitfall 4).
+//
+// Canonical call site:
+//
+//	hits, err := fuzzymatch.Extract(query, choices,
+//	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
+//	    fuzzymatch.WithCutoff(0.7),
+//	    fuzzymatch.WithLimit(5),
+//	)
+//	if err != nil {
+//	    // config invalid
+//	}
+//	for _, h := range hits {
+//	    // h.Score, h.Choice, h.Index in score-desc order
+//	}
 //
 // SPEC OVERRIDE (Phase 10): the API surface defined in this
 // declaration is the LOCKED form per
@@ -266,15 +286,15 @@ type ExtractOption func(*extractConfig) error
 // choices slice must not be mutated during a concurrent invocation;
 // the underlying strings are read but not copied.
 //
-// Plan 10-01 ships an intentional Phase 10 Wave 1 stub — the full
-// body (option application, validation runner, scoring loop,
-// deterministic sort, limit truncation, in-line completeness
-// assertion) lands in plan 10-03.
+// EXPERIMENTAL: this API is being built out incrementally. The surface
+// is stable but the body is not yet implemented in v0.x — calling
+// Extract returns a placeholder error. Full implementation ships in
+// a subsequent v0.x release.
 func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error) {
 	_ = query
 	_ = choices
 	_ = opts
-	return nil, errors.New("fuzzymatch: Extract body lands in plan 10-03; this stub is intentional Phase 10 Wave 1 scaffolding")
+	return nil, errors.New("fuzzymatch: Extract is not yet implemented in v0.x (EXPERIMENTAL — surface is stable; body forthcoming)")
 }
 
 // ExtractOne returns the single best Hit in choices most similar to
@@ -288,8 +308,20 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 // WithLimit(1). All semantics — Choice.Name validation (D-14), Cutoff
 // inclusive `>=` boundary (D-12), contextual default cutoff (D-11),
 // XOR scorer selection (D-04), DoS-warning provenance — are inherited
-// from Extract verbatim. See Extract's godoc for the LOAD-BEARING DoS
-// warning.
+// from Extract verbatim. See Extract's godoc for the DoS warning.
+//
+// Canonical call site:
+//
+//	hit, ok, err := fuzzymatch.ExtractOne(query, choices,
+//	    fuzzymatch.WithScorer(fuzzymatch.DefaultScorer()),
+//	)
+//	if err != nil {
+//	    // config invalid
+//	}
+//	if !ok {
+//	    // no match passed the effective cutoff
+//	}
+//	// use hit.Score, hit.Choice, hit.Index
 //
 // SPEC OVERRIDE (Phase 10): the (Hit, bool, error) arity is LOCKED
 // per 10-CONTEXT.md §1 D-05 — discussion-time framing settled on
@@ -301,11 +333,13 @@ func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, erro
 //
 // Concurrency: same guarantees as Extract.
 //
-// Plan 10-01 ships an intentional Phase 10 Wave 1 stub — the full
-// wrapper body lands in plan 10-04.
+// EXPERIMENTAL: this API is being built out incrementally. The surface
+// is stable but the body is not yet implemented in v0.x — calling
+// ExtractOne returns a placeholder error. Full implementation ships in
+// a subsequent v0.x release.
 func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error) {
 	_ = query
 	_ = choices
 	_ = opts
-	return Hit{}, false, errors.New("fuzzymatch: ExtractOne body lands in plan 10-04; this stub is intentional Phase 10 Wave 1 scaffolding")
+	return Hit{}, false, errors.New("fuzzymatch: ExtractOne is not yet implemented in v0.x (EXPERIMENTAL — surface is stable; body forthcoming)")
 }

@@ -249,14 +249,16 @@ in Phase 8.5 Q3.
 The Extract surface finds the top-N candidates in a list most similar
 to a query string. RapidFuzz process.extract-equivalent at the
 behavioural level. Lives in the root fuzzymatch package (NOT a
-sub-package). Plan 10-01 lands the foundation skeleton (types +
-stubs); full body lands in plans 10-03 + 10-04.
+sub-package). The Phase 10 foundation skeleton ships types + stubs
+on main; the full body lands in subsequent v0.x releases.
 
 DoS warning: Extract evaluates every choice; its worst-case time is
 O(|choices| · per-pair scoring cost). Consumers exposing Extract to
-untrusted input MUST cap |choices| and the Scorer's algorithm
-cardinality, AND should apply a wall-clock budget to the call. See
-docs/requirements.md §13.6 (LOAD-BEARING for EXTRACT-05).
+untrusted input (e.g. as a search endpoint backend) MUST cap
+|choices| and the Scorer's algorithm cardinality before calling
+Extract, AND should apply a wall-clock deadline via context
+cancellation or an explicit timeout wrapper. See docs/extract.md
+"Security considerations" for concrete cap recommendations.
 
 SPEC OVERRIDE (Phase 10) per 10-CONTEXT.md §1: Choice (no Group, no
 SilenceLint — D-01 + D-12); Hit name (NOT Match — D-02);

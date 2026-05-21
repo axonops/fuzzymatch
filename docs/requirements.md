@@ -113,7 +113,7 @@ Comprehensiveness is the deliberate design choice. Different domains favour diff
 
 The following are explicit non-goals for v1. Any may be reconsidered for v1.x or v2 only after concrete demand and use cases surface.
 
-- **Sub-O(N) indexed search (BK-trees, prefix tries, vantage-point indices) for the one-to-many search surface.** The `Extract` and `ExtractOne` surface in section 13 ships in v1.0 with naive O(|choices|) evaluation; indexed acceleration is out of scope for v1 and may become a future `fuzzymatch/search` sub-package if demand surfaces. SPEC OVERRIDE (Phase 10): the previously-out-of-scope status of one-to-many search itself was reversed on 2026-05-13 (`PROJECT.md` Key Decisions table); the new section 13 below documents the in-scope surface. api-ergonomics-reviewer signed off on Phase 10 plan 10-01's PR.
+- **Indexed acceleration (BK-trees, prefix tries, vantage-point indices) for `Extract`.** The `Extract` and `ExtractOne` surface in section 13 IS in scope for v1.0 and ships with naive O(|choices|) evaluation; sub-O(N) indexed acceleration on top of that surface is out of scope for v1 and may become a future `fuzzymatch/search` sub-package if demand surfaces. SPEC OVERRIDE (Phase 10): the previously-out-of-scope status of one-to-many search itself was reversed on 2026-05-13 (`PROJECT.md` Key Decisions table); section 13 below documents the in-scope surface. api-ergonomics-reviewer sign-off recorded on the Phase 10 plan 10-01 foundation PR.
 - **Needleman-Wunsch (global alignment).** Functionally redundant for short identifier-style strings given that Smith-Waterman-Gotoh (local alignment) handles the same use cases better with appropriate gap penalty settings.
 - **Soft-TFIDF.** Requires a consumer-supplied corpus frequency table, which conflicts with the library's stateless pure-function design. Out of scope for v1.
 - **Metaphone 3.** Covered by U.S. Patent 7440941. Even though the patent does not appear to be actively enforced and several MIT-licensed implementations exist, AxonOps declines to ship patent-encumbered algorithms regardless of enforcement posture. Consumers needing Metaphone 3 specifically should evaluate the existing third-party implementations on their own terms; Double Metaphone and NYSIIS in this library cover the majority of practical phonetic-encoding use cases without the patent overhang.
@@ -1533,7 +1533,7 @@ The scan sub-package has its own `doc.go` and `example_test.go`. It does NOT hav
 
 ## 13. Layer 2.5 — One-to-many search surface (Extract / ExtractOne)
 
-> *Reminder: the `Choice`, `Hit`, `ExtractOption`, `Extract`, and `ExtractOne` shapes below are illustrative. The `api-ergonomics-reviewer` and `user-guide-reviewer` agents determine the final API. The behavioural contract (Score-desc / Index-asc tie-break; cutoff inclusive `>=`; non-nil empty slice on no-matches; collect-all Choice.Name validation via errors.Join; LOAD-BEARING DoS warning) is a requirement.*
+> *The behavioural contract — Score-desc / Index-asc tie-break; cutoff inclusive `>=`; non-nil empty slice on no-matches; collect-all `Choice.Name` validation via `errors.Join`; LOAD-BEARING DoS warning — is LOCKED. The `Choice`, `Hit`, `ExtractOption`, `Extract`, and `ExtractOne` shapes below match the implementation on `main`; `api-ergonomics-reviewer` may still adjust naming-level details (e.g. `WithAlgo` → `WithAlgorithmID`) in a downstream plan, but the behavioural contract does not move.*
 
 The `fuzzymatch.Extract` and `fuzzymatch.ExtractOne` functions provide a one-to-many search surface — find the top-N candidates in a list most similar to a query string. RapidFuzz `process.extract`-equivalent at the behavioural level. Layered atop the Phase 8 `*Scorer` (composite mode) AND direct `AlgoID` dispatch (single-algorithm mode).
 
@@ -1610,7 +1610,7 @@ Sentinel errors (in the root `errors.go` set):
 
 ### 13.2 Cutoff vs Scorer threshold
 
-Cutoff (`WithCutoff`) is Extract's emission filter. Scorer threshold is the Scorer's `Match()` predicate. They are related but distinct (10-CONTEXT.md §2 D-10). Extract calls `Scorer.Score` (or `Scorer.ScoreAndAll` when `WithBreakdown()` is set) and compares the composite to the effective cutoff directly — `Scorer.Match` is NOT consulted.
+Cutoff (`WithCutoff`) is Extract's emission filter. Scorer threshold is the Scorer's `Match()` predicate. They are related but distinct (10-CONTEXT.md §2 D-10). Extract calls `Scorer.Score` (or `Scorer.ScoreAndAll` when `WithBreakdown()` is set) and compares the composite to the effective cutoff directly via `composite >= effectiveCutoff` (inclusive) — `Scorer.Match` is NOT consulted.
 
 Contextual default when `WithCutoff` is absent (D-11):
 
@@ -1620,6 +1620,19 @@ Contextual default when `WithCutoff` is absent (D-11):
 | `WithAlgo(id)`         | `0.0` (everything)     |
 
 Rationale: Phase 8 made the Scorer's threshold a load-bearing calibration parameter — it is already configured on the Scorer the consumer passed in; do not ignore it. Single-algo mode has no threshold to inherit, so the RapidFuzz convention (return everything sorted, governed by `WithLimit`) applies.
+
+Worked example. A Scorer constructed at `WithThreshold(0.85)` is passed to Extract without `WithCutoff`:
+
+```go
+s, _ := fuzzymatch.NewScorer(
+    fuzzymatch.WithLevenshteinAlgorithm(1.0),
+    fuzzymatch.WithThreshold(0.85),
+)
+hits, _ := fuzzymatch.Extract(query, choices, fuzzymatch.WithScorer(s))
+// hits contains only matches with composite >= 0.85
+```
+
+To override and emit every choice sorted, pass `fuzzymatch.WithCutoff(0.0)` explicitly. Single-algorithm mode behaves the inverse — `fuzzymatch.WithAlgo(id)` alone emits everything sorted; cap output with `WithLimit(N)` or filter with `WithCutoff(t)`.
 
 ### 13.3 Validation surface
 
@@ -1638,9 +1651,11 @@ The collect-all behaviour for `ErrInvalidChoice` mirrors Phase 9 D-03 / D-05 / D
 
 ### 13.4 Determinism
 
-Extract output is deterministic. Two `Extract` calls on the same input and same option set produce byte-identical output. Output is sorted by `(Score desc, Index asc)`. Index uniqueness (D-15) makes the sort key complete by construction — every Choice gets its own Hit with its own Index, even when Names duplicate. The in-line completeness assertion in `extract.go` (Plan 10-03) is defence-in-depth; on D-15-validated input it is unreachable, and a violation panics with `fuzzymatch.ErrInternalInvariantViolated` per the Phase 8.5 Gap 5 typed-panic convention.
+Extract output is deterministic. Two `Extract` calls on the same input and same option set produce byte-identical output. Output is sorted by `(Score desc, Index asc)`. Index uniqueness (D-15) makes the sort key complete by construction — every Choice gets its own Hit with its own Index, even when Names duplicate.
 
 `testdata/golden/extract-default.json` joins the cross-platform CI golden inventory (Phase 1 D-12 / D-13 schema). Property test `PropExtract_DeterministicAcrossRuns` (in `extract_property_test.go`) verifies byte-identical output across runs on randomised input. The cross-platform determinism CI matrix (section 14.3) exercises Extract on every supported platform.
+
+The in-line completeness assertion in `extract.go` is defence-in-depth; on D-15-validated input it is unreachable, and a violation panics with `fuzzymatch.ErrInternalInvariantViolated` per the Phase 8.5 Gap 5 typed-panic convention.
 
 SPEC OVERRIDE (Phase 10): the deterministic tie-break key `(Score desc, Index asc)` is LOCKED by the ROADMAP Phase 10 success criterion 2 and re-confirmed in 10-CONTEXT.md §3 D-15 + D-16. Property test `PropExtract_TieBreakingStable` is the load-bearing acceptance test.
 
@@ -1652,9 +1667,9 @@ Heap-of-K vs full-sort optimisation (when `WithLimit(N)` is small and `len(choic
 
 ### 13.6 Adversarial input — DoS warning [LOAD-BEARING for EXTRACT-05]
 
-> Extract evaluates every choice; its worst-case time is `O(|choices| · per-pair scoring cost)`. Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap `|choices|` and the Scorer's algorithm cardinality, AND should apply a wall-clock budget to the call.
+> Extract evaluates every choice; its worst-case time is O(|choices| · per-pair scoring cost). Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap |choices| and the Scorer's algorithm cardinality before calling Extract, AND should apply a wall-clock deadline via context cancellation or an explicit timeout wrapper. See `docs/extract.md` "Security considerations" for concrete cap recommendations.
 
-The DoS-warning paragraph appears verbatim in three places: `Extract` godoc as the SECOND paragraph (right after the one-line summary), `docs/extract.md` as a top-level "Security considerations" section, and the `examples/extract-demo/main.go` comment block. security-reviewer signs off on the final wording in plan 10-05.
+The DoS-warning paragraph above is the LOCKED wording and appears verbatim in three places: `Extract` godoc as the SECOND paragraph (right after the one-line summary), `docs/extract.md` as a top-level "Security considerations" section, and the `examples/extract-demo/main.go` comment block. `security-reviewer` may amend the concrete cap recommendations in `docs/extract.md` without changing the verbatim warning paragraph reproduced here.
 
 ### 13.7 Tie-breaking invariant
 

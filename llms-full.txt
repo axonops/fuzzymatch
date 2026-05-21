@@ -1431,9 +1431,9 @@ The Extract surface finds the top-N candidates in a list most similar to a query
 
 **SPEC OVERRIDE (Phase 10)** per `10-CONTEXT.md` §1: Choice mirrors `scan.Item`'s Name+Tag pattern minus Group and SilenceLint (D-01 + D-12 — consumers needing those layers stay on the scan sub-package); Hit is the result struct name (NOT Match — `Scorer.Match` already exists as a predicate method — D-02); `Hit.Scores` is `map[AlgoID]float64` (typed enum keys, extending the Phase 8 ScoreAll override at §8.3 + §8.6 and the Phase 9 `Warning.Scores` override at §12.1 — D-03); `ExtractOne` returns `(Hit, bool, error)` so consumers distinguish "no match" from "config invalid" (D-05); `WithAlgo` is the abbreviated name dodging the existing `WithAlgorithm(AlgoID, float64) ScorerOption` arity collision (D-04). `api-ergonomics-reviewer` signed off on D-01..D-09 in plan 10-01's PR description, mirroring the Phase 7 / Phase 8 / Phase 9 SPEC-OVERRIDE precedent.
 
-**DoS warning** (LOAD-BEARING for EXTRACT-05; final wording lands in plan 10-05 with `security-reviewer` sign-off): Extract evaluates every choice; its worst-case time is `O(|choices| · per-pair scoring cost)`. Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap `|choices|` and the Scorer's algorithm cardinality, AND should apply a wall-clock budget to the call. See `docs/extract.md` Security considerations (once plan 10-05 lands) and `docs/requirements.md` §13.6.
+**DoS warning** (LOAD-BEARING for EXTRACT-05): Extract evaluates every choice; its worst-case time is `O(|choices| · per-pair scoring cost)`. Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap `|choices|` and the Scorer's algorithm cardinality before calling Extract, AND should apply a wall-clock deadline via context cancellation or an explicit timeout wrapper. See `docs/extract.md` "Security considerations" for concrete cap recommendations and `docs/requirements.md` §13.6 for the LOCKED warning paragraph.
 
-Plan 10-01 ships the foundation skeleton: Choice + Hit types, Extract + ExtractOne function stubs returning placeholder errors, ExtractOption forward declaration, and the 5 new sentinels. Plans 10-02 (options + validation) / 10-03 (Extract body) / 10-04 (ExtractOne + property + fuzz + bench) / 10-05 (golden + BDD + example + docs) land the rest.
+The Phase 10 foundation skeleton on `main` ships the Choice + Hit types, Extract + ExtractOne function stubs returning EXPERIMENTAL placeholder errors, ExtractOption forward declaration, and the 5 new sentinels. Subsequent v0.x releases land the option-validation pipeline, the Extract body (validation + scoring + sort + cutoff + limit + completeness assertion), ExtractOne's thin-wrapper body, property + fuzz + bench coverage, golden + BDD, and `docs/extract.md` + `examples/extract-demo/`.
 
 ```go
 // Choice is one candidate string in an Extract or ExtractOne call.
@@ -1472,16 +1472,20 @@ type ExtractOption func(*extractConfig) error
 
 // Extract returns the top candidates in choices most similar to
 // query, sorted (Score desc, Index asc) per D-16. Returns []Hit{}
-// (non-nil empty slice) on no matches per D-08. Plan 10-01 ships
-// the stub returning a placeholder error; full body lands in plan
-// 10-03.
+// (non-nil empty slice) on no matches per D-08.
+//
+// EXPERIMENTAL: this API is being built out incrementally. The
+// surface is stable but the body is not yet implemented in v0.x —
+// calling Extract returns a placeholder error.
 func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)
 
 // ExtractOne returns the single best Hit and ok=true, or zero-Hit
 // and ok=false on no match. Error precedes the comma-ok pair so
 // consumers distinguish "no match" from "config invalid" (D-05).
-// Plan 10-01 ships the stub returning a placeholder error; full
-// wrapper body lands in plan 10-04.
+//
+// EXPERIMENTAL: this API is being built out incrementally. The
+// surface is stable but the body is not yet implemented in v0.x —
+// calling ExtractOne returns a placeholder error.
 func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)
 
 // The 5 With* functional options (signatures only — implementations land in plan 10-02):

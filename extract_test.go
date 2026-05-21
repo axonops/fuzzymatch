@@ -39,9 +39,10 @@ import (
 	"github.com/axonops/fuzzymatch"
 )
 
-// TestExtract_StubReturnsError asserts the plan 10-01 stub returns the
-// documented "phase 10-03" placeholder error and a nil result slice.
-// Replaced by behavioural tests when plan 10-03 lands the real body.
+// TestExtract_StubReturnsError asserts the foundation-skeleton stub
+// returns the documented EXPERIMENTAL placeholder error and a nil
+// result slice. Replaced by behavioural tests once the real Extract
+// body lands.
 func TestExtract_StubReturnsError(t *testing.T) {
 	t.Parallel()
 	got, err := fuzzymatch.Extract("q", []fuzzymatch.Choice{{Name: "x"}})
@@ -51,8 +52,8 @@ func TestExtract_StubReturnsError(t *testing.T) {
 	if err == nil {
 		t.Fatal("Extract stub: err = nil; want non-nil placeholder error")
 	}
-	if !strings.Contains(err.Error(), "10-03") {
-		t.Errorf("Extract stub: err = %q; must contain %q to mark it as the plan-10-01 placeholder", err.Error(), "10-03")
+	if !strings.Contains(err.Error(), "EXPERIMENTAL") {
+		t.Errorf("Extract stub: err = %q; must contain %q to mark it as the foundation-skeleton placeholder", err.Error(), "EXPERIMENTAL")
 	}
 	const prefix = "fuzzymatch: "
 	if !strings.HasPrefix(err.Error(), prefix) {
@@ -60,9 +61,9 @@ func TestExtract_StubReturnsError(t *testing.T) {
 	}
 }
 
-// TestExtractOne_StubReturnsError asserts the plan 10-01 stub returns
-// the documented "phase 10-04" placeholder error, the zero-value Hit,
-// and ok=false. The three-return arity per D-05 is verified by the
+// TestExtractOne_StubReturnsError asserts the foundation-skeleton stub
+// returns the documented EXPERIMENTAL placeholder error, the zero-value
+// Hit, and ok=false. The three-return arity per D-05 is verified by the
 // signature alone (the call site below would not compile otherwise).
 func TestExtractOne_StubReturnsError(t *testing.T) {
 	t.Parallel()
@@ -76,8 +77,8 @@ func TestExtractOne_StubReturnsError(t *testing.T) {
 	if err == nil {
 		t.Fatal("ExtractOne stub: err = nil; want non-nil placeholder error")
 	}
-	if !strings.Contains(err.Error(), "10-04") {
-		t.Errorf("ExtractOne stub: err = %q; must contain %q to mark it as the plan-10-01 placeholder", err.Error(), "10-04")
+	if !strings.Contains(err.Error(), "EXPERIMENTAL") {
+		t.Errorf("ExtractOne stub: err = %q; must contain %q to mark it as the foundation-skeleton placeholder", err.Error(), "EXPERIMENTAL")
 	}
 	const prefix = "fuzzymatch: "
 	if !strings.HasPrefix(err.Error(), prefix) {
