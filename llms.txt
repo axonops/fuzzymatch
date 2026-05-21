@@ -11,8 +11,10 @@ No cgo.
 Pre-release. The API is not stable until v1.0.0. The library ships
 all 23 algorithm functions, a weighted composite Scorer with
 DefaultScorer + DefaultScorerOptions, the Validate input-quality
-diagnostics surface, and the scan collection-scan sub-package
-(Phase 9). The Extract one-to-many search API lands at v1.0.0.
+diagnostics surface, the scan collection-scan sub-package (Phase 9),
+and the Extract / ExtractOne one-to-many search surface (Phase 10 —
+foundation skeleton in plan 10-01; full implementation across plans
+10-02..10-05).
 
 ## Public API (root package: fuzzymatch)
 
@@ -236,6 +238,46 @@ in Phase 8.5 Q3.
 - var ErrMissingThreshold error
 - var ErrInternalInvariantViolated error
 - var ErrInvalidSWGParam error
+- var ErrInvalidCutoff error
+- var ErrInvalidLimit error
+- var ErrInvalidChoice error
+- var ErrMissingScorer error
+- var ErrConflictingScorer error
+
+### Extract / ExtractOne one-to-many search (Phase 10)
+
+The Extract surface finds the top-N candidates in a list most similar
+to a query string. RapidFuzz process.extract-equivalent at the
+behavioural level. Lives in the root fuzzymatch package (NOT a
+sub-package). Plan 10-01 lands the foundation skeleton (types +
+stubs); full body lands in plans 10-03 + 10-04.
+
+DoS warning: Extract evaluates every choice; its worst-case time is
+O(|choices| · per-pair scoring cost). Consumers exposing Extract to
+untrusted input MUST cap |choices| and the Scorer's algorithm
+cardinality, AND should apply a wall-clock budget to the call. See
+docs/requirements.md §13.6 (LOAD-BEARING for EXTRACT-05).
+
+SPEC OVERRIDE (Phase 10) per 10-CONTEXT.md §1: Choice (no Group, no
+SilenceLint — D-01 + D-12); Hit name (NOT Match — D-02);
+Hit.Scores typed-AlgoID-key map (D-03 extending Phase 8 ScoreAll +
+Phase 9 Warning.Scores); ExtractOne three-return arity (D-05);
+WithAlgo abbreviated name to dodge WithAlgorithm collision (D-04).
+api-ergonomics-reviewer signed off on D-01..D-09 in plan 10-01's PR.
+
+- type Choice struct
+- type Hit struct
+- type ExtractOption func(*extractConfig) error
+- func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)
+- func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)
+
+Functional options (5 With* constructors land in plan 10-02):
+
+- func WithScorer(s *Scorer) ExtractOption
+- func WithAlgo(id AlgoID) ExtractOption
+- func WithCutoff(t float64) ExtractOption
+- func WithLimit(n int) ExtractOption
+- func WithBreakdown() ExtractOption
 
 ### Input validation and diagnostics
 

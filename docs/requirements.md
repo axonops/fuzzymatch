@@ -33,15 +33,16 @@
 11. Phonetic Algorithm Integration
     - 11.5 Input Validation and Diagnostics
 12. Layer 3 — Scan sub-package
-13. Determinism Guarantees
-14. Performance Budgets
-15. Testing Strategy
-16. Documentation Requirements
-17. CI/CD Requirements
-18. Repository Layout
-19. Release Phasing
-20. Acceptance Criteria
-21. References
+13. Layer 2.5 — One-to-many search surface (Extract / ExtractOne)
+14. Determinism Guarantees
+15. Performance Budgets
+16. Testing Strategy
+17. Documentation Requirements
+18. CI/CD Requirements
+19. Repository Layout
+20. Release Phasing
+21. Acceptance Criteria
+22. References
 
 ---
 
@@ -96,7 +97,7 @@ Comprehensiveness is the deliberate design choice. Different domains favour diff
 
 5. **Determinism is a documented guarantee.** Algorithm scores are stable across patch versions. Scorer output for the same input and configuration is byte-identical across runs and platforms (linux/darwin/windows × amd64/arm64). No map iteration in output paths. Verified by property tests and a dedicated cross-platform CI matrix.
 
-6. **Performance budgets locked in benchmarks.** Per-algorithm and per-Scorer-call budgets specified in section 14. Regressions over 10% versus the last tagged release fail CI via `benchstat`.
+6. **Performance budgets locked in benchmarks.** Per-algorithm and per-Scorer-call budgets specified in section 15. Regressions over 10% versus the last tagged release fail CI via `benchstat`.
 
 7. **Zero runtime dependencies, stdlib only, no cgo.** Verified structurally in CI via `scripts/verify-no-runtime-deps.sh`.
 
@@ -112,7 +113,7 @@ Comprehensiveness is the deliberate design choice. Different domains favour diff
 
 The following are explicit non-goals for v1. Any may be reconsidered for v1.x or v2 only after concrete demand and use cases surface.
 
-- **Fuzzy-search-style "find similar to one query against a corpus".** Different problem class from collection-pairwise scanning. The provided `scan` sub-package (section 12) scans all pairs in a collection; a query-vs-corpus search optimised for one-to-many lookups (with indexing, prefix trees, BK-trees, or similar) is out of scope for v1. May become a future `fuzzymatch/search` sub-package if demand surfaces.
+- **Sub-O(N) indexed search (BK-trees, prefix tries, vantage-point indices) for the one-to-many search surface.** The `Extract` and `ExtractOne` surface in section 13 ships in v1.0 with naive O(|choices|) evaluation; indexed acceleration is out of scope for v1 and may become a future `fuzzymatch/search` sub-package if demand surfaces. SPEC OVERRIDE (Phase 10): the previously-out-of-scope status of one-to-many search itself was reversed on 2026-05-13 (`PROJECT.md` Key Decisions table); the new section 13 below documents the in-scope surface. api-ergonomics-reviewer signed off on Phase 10 plan 10-01's PR.
 - **Needleman-Wunsch (global alignment).** Functionally redundant for short identifier-style strings given that Smith-Waterman-Gotoh (local alignment) handles the same use cases better with appropriate gap penalty settings.
 - **Soft-TFIDF.** Requires a consumer-supplied corpus frequency table, which conflicts with the library's stateless pure-function design. Out of scope for v1.
 - **Metaphone 3.** Covered by U.S. Patent 7440941. Even though the patent does not appear to be actively enforced and several MIT-licensed implementations exist, AxonOps declines to ship patent-encumbered algorithms regardless of enforcement posture. Consumers needing Metaphone 3 specifically should evaluate the existing third-party implementations on their own terms; Double Metaphone and NYSIIS in this library cover the majority of practical phonetic-encoding use cases without the patent overhang.
@@ -140,13 +141,13 @@ The following are explicit non-goals for v1. Any may be reconsidered for v1.x or
 
 6. **Rune-aware UTF-8 where it matters.** Lowercasing and case-boundary detection use Unicode tables. Byte-level fast paths kick in for ASCII inputs. Public functions document whether they operate on bytes or runes; where both are meaningful (e.g. Levenshtein), both variants are exposed (e.g. `LevenshteinScore` byte-level, `LevenshteinScoreRunes` rune-level).
 
-7. **Performance budgets locked in benchmarks.** Specified in section 14. `benchstat` regression detection over 10% versus the last tagged release fails CI.
+7. **Performance budgets locked in benchmarks.** Specified in section 15. `benchstat` regression detection over 10% versus the last tagged release fails CI.
 
 8. **Algorithm output is stable across patch versions.** A documented promise. Score from any public `*Score` function in v1.0.0 must equal the same call in v1.5.0 to the last bit. Stability is verified by a golden-file test pinned in `testdata/golden/`. Any score change requires a minor version bump and a CHANGELOG entry.
 
 9. **Apache-2.0 throughout.** Every `.go` file has the standard AxonOps Apache-2.0 file header. NOTICE attributes algorithm sources academically. No GPL/LGPL-derived code. No source-level copies from existing implementations (algorithms are reimplemented from primary academic sources, with the source cited in the implementation file).
 
-10. **Minimal allocations on the hot path.** Per-algorithm allocation budgets in section 14. Stack-allocated buffers for short ASCII inputs. Heap-allocated slices only when input length exceeds the stack buffer size.
+10. **Minimal allocations on the hot path.** Per-algorithm allocation budgets in section 15. Stack-allocated buffers for short ASCII inputs. Heap-allocated slices only when input length exceeds the stack buffer size.
 
 11. **Errors only where genuinely necessary.** Algorithm score functions never return errors — they handle every edge case (empty inputs, identical inputs, length mismatches for fixed-length-requiring algorithms like Hamming) by returning a defined score per the algorithm's documented edge-case behaviour. `Scorer` construction returns an error when the configuration is invalid (no algorithms, weights summing to zero, conflicting options); `Scorer` score methods are error-free.
 
@@ -1483,7 +1484,7 @@ The library treats `SilenceLint` as opaque. Consumers attach their own meaning (
 
 Scan output is deterministic. Two `Check` calls on the same input and same Scorer configuration produce byte-identical output. Output is sorted by `(Kind, NameA, NameB, GroupA, GroupB)`. Map iteration is never exposed on the output path. The internal token-bucket map is iterated only to construct candidate sets, which are sorted before the scoring loop.
 
-Property test `PropCheck_DeterministicAcrossRuns` (in `scan/props_test.go`) verifies byte-identical output across runs on randomised input. The cross-platform determinism CI matrix (section 13.3) exercises the scan sub-package on every supported platform.
+Property test `PropCheck_DeterministicAcrossRuns` (in `scan/props_test.go`) verifies byte-identical output across runs on randomised input. The cross-platform determinism CI matrix (section 14.3) exercises the scan sub-package on every supported platform.
 
 ### 12.5 Token-bucket optimisation
 
@@ -1530,19 +1531,173 @@ The scan sub-package has its own `doc.go` and `example_test.go`. It does NOT hav
 
 ---
 
-## 13. Determinism Guarantees
+## 13. Layer 2.5 — One-to-many search surface (Extract / ExtractOne)
+
+> *Reminder: the `Choice`, `Hit`, `ExtractOption`, `Extract`, and `ExtractOne` shapes below are illustrative. The `api-ergonomics-reviewer` and `user-guide-reviewer` agents determine the final API. The behavioural contract (Score-desc / Index-asc tie-break; cutoff inclusive `>=`; non-nil empty slice on no-matches; collect-all Choice.Name validation via errors.Join; LOAD-BEARING DoS warning) is a requirement.*
+
+The `fuzzymatch.Extract` and `fuzzymatch.ExtractOne` functions provide a one-to-many search surface — find the top-N candidates in a list most similar to a query string. RapidFuzz `process.extract`-equivalent at the behavioural level. Layered atop the Phase 8 `*Scorer` (composite mode) AND direct `AlgoID` dispatch (single-algorithm mode).
+
+Extract is **not** a sub-package — it lives in the root `fuzzymatch` package, alongside `Validate`, `NewScorer`, and `DefaultScorer`. The root-package placement keeps the import story minimal for the common consumer case.
+
+SPEC OVERRIDE (Phase 10): the previously-out-of-scope status of one-to-many search in section 4 was reversed on 2026-05-13 (`PROJECT.md` Key Decisions table); this section 13 was added in lockstep with the plan 10-01 implementation commit per the Phase 7 / Phase 8 / Phase 9 amendment-in-lockstep precedent. api-ergonomics-reviewer signed off on D-01..D-09 in plan 10-01's PR description.
+
+### 13.1 Public API
+
+```go
+package fuzzymatch
+
+// Choice is one candidate string in an Extract or ExtractOne call.
+type Choice struct {
+    Name string // required, non-empty
+    Tag  any    // opaque consumer data, never stringified in errors
+}
+
+// Hit is one matched candidate. SPEC OVERRIDE (Phase 10): Scores is
+// map[AlgoID]float64 (typed enum keys), extending the Phase 8 ScoreAll
+// override at §8.3 + §8.6 and the Phase 9 Warning.Scores override at
+// §12.1 for the same typed-enum-keys rationale. The map is nil unless
+// the Extract call included WithBreakdown().
+type Hit struct {
+    Score  float64
+    Choice Choice
+    Index  int
+    Scores map[AlgoID]float64
+}
+
+// ExtractOption is the functional-options type for Extract and ExtractOne.
+type ExtractOption func(*extractConfig) error
+
+// WithScorer selects composite-scoring mode (D-04 XOR with WithAlgo).
+func WithScorer(s *Scorer) ExtractOption
+
+// WithAlgo selects single-algorithm mode. The abbreviated name dodges
+// the existing WithAlgorithm(AlgoID, float64) ScorerOption — Go does
+// not allow function-name overloading. SPEC OVERRIDE (Phase 10):
+// api-ergonomics-reviewer fallback is WithAlgorithmID(AlgoID) per
+// 10-CONTEXT.md "Specifics" line 304.
+func WithAlgo(id AlgoID) ExtractOption
+
+// WithCutoff sets Extract's emission filter (inclusive `>=` per D-12).
+// When omitted, the effective cutoff defaults to s.Threshold() in
+// WithScorer mode and 0.0 in WithAlgo mode (D-11 contextual default).
+func WithCutoff(t float64) ExtractOption
+
+// WithLimit caps the result count. 0 = unlimited (default).
+func WithLimit(n int) ExtractOption
+
+// WithBreakdown populates Hit.Scores (presence enables; idiomatic
+// Go argumentless option mirroring Scorer.WithoutNormalisation()).
+func WithBreakdown() ExtractOption
+
+// Extract returns the top candidates in choices most similar to query,
+// sorted (Score desc, Index asc). Returns []Hit{} (non-nil) on no
+// matches per D-08.
+func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)
+
+// ExtractOne returns the single best Hit and ok=true, or the
+// zero-Hit and ok=false on no match. Error precedes the comma-ok pair
+// so consumers distinguish "no match" from "config invalid" (D-05).
+func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)
+```
+
+Sentinel errors (in the root `errors.go` set):
+
+- `ErrMissingScorer` — neither `WithScorer` nor `WithAlgo` was passed.
+- `ErrConflictingScorer` — both `WithScorer` and `WithAlgo` were passed.
+- `ErrInvalidCutoff` — `WithCutoff(t)` received NaN, ±Inf, or a value outside [0.0, 1.0].
+- `ErrInvalidLimit` — `WithLimit(n)` received a negative value.
+- `ErrInvalidChoice` — one or more `Choice.Name` values were empty. Multi-error wrapping via `errors.Join` collects every offending index in a single round-trip; `errors.Is` walks `Unwrap() []error` per Go 1.20+ semantics.
+
+### 13.2 Cutoff vs Scorer threshold
+
+Cutoff (`WithCutoff`) is Extract's emission filter. Scorer threshold is the Scorer's `Match()` predicate. They are related but distinct (10-CONTEXT.md §2 D-10). Extract calls `Scorer.Score` (or `Scorer.ScoreAndAll` when `WithBreakdown()` is set) and compares the composite to the effective cutoff directly — `Scorer.Match` is NOT consulted.
+
+Contextual default when `WithCutoff` is absent (D-11):
+
+| Mode                   | Effective cutoff       |
+|------------------------|------------------------|
+| `WithScorer(s)`        | `s.Threshold()`        |
+| `WithAlgo(id)`         | `0.0` (everything)     |
+
+Rationale: Phase 8 made the Scorer's threshold a load-bearing calibration parameter — it is already configured on the Scorer the consumer passed in; do not ignore it. Single-algo mode has no threshold to inherit, so the RapidFuzz convention (return everything sorted, governed by `WithLimit`) applies.
+
+### 13.3 Validation surface
+
+Per the Phase 8.5 Q2 framework (parameter-strict vs comparison-data lenient):
+
+| Input                | Discipline      | Sentinel(s)                                      |
+|----------------------|-----------------|--------------------------------------------------|
+| `WithCutoff(t)`      | parameter-strict | `ErrInvalidCutoff` (NaN, ±Inf, out-of-range)     |
+| `WithLimit(n)`       | parameter-strict | `ErrInvalidLimit` (negative)                     |
+| `WithScorer` XOR `WithAlgo` | parameter-strict | `ErrMissingScorer` or `ErrConflictingScorer`     |
+| `Choice.Name`        | corpus-strict   | `ErrInvalidChoice` (empty, collect-all via `errors.Join`) |
+| `query`              | lenient         | none — algorithm's per-input empty-string rule applies |
+| `choices` empty slice | lenient         | none — returns `([]Hit{}, nil)`                  |
+
+The collect-all behaviour for `ErrInvalidChoice` mirrors Phase 9 D-03 / D-05 / D-06 — a single Extract call with multiple empty-Name Choices produces a single joined error wrapping every offending index. `Choice.Tag` is NEVER stringified into error messages or panic values; only the int index appears (security guarantee).
+
+### 13.4 Determinism
+
+Extract output is deterministic. Two `Extract` calls on the same input and same option set produce byte-identical output. Output is sorted by `(Score desc, Index asc)`. Index uniqueness (D-15) makes the sort key complete by construction — every Choice gets its own Hit with its own Index, even when Names duplicate. The in-line completeness assertion in `extract.go` (Plan 10-03) is defence-in-depth; on D-15-validated input it is unreachable, and a violation panics with `fuzzymatch.ErrInternalInvariantViolated` per the Phase 8.5 Gap 5 typed-panic convention.
+
+`testdata/golden/extract-default.json` joins the cross-platform CI golden inventory (Phase 1 D-12 / D-13 schema). Property test `PropExtract_DeterministicAcrossRuns` (in `extract_property_test.go`) verifies byte-identical output across runs on randomised input. The cross-platform determinism CI matrix (section 14.3) exercises Extract on every supported platform.
+
+SPEC OVERRIDE (Phase 10): the deterministic tie-break key `(Score desc, Index asc)` is LOCKED by the ROADMAP Phase 10 success criterion 2 and re-confirmed in 10-CONTEXT.md §3 D-15 + D-16. Property test `PropExtract_TieBreakingStable` is the load-bearing acceptance test.
+
+### 13.5 Performance and worst-case complexity
+
+Worst-case time: `O(|choices| · per-pair scoring cost)`. For 1,000 choices against a 6-algorithm Scorer at ~30 µs per pair, expect ~30 ms total. Linear in `|choices|`; linear in the Scorer's algorithm cardinality. `WithBreakdown()` allocates one `map[AlgoID]float64` per emitted Hit (the per-algorithm-score breakdown); without it, no per-Hit map allocation. The benchmark gate `BenchmarkExtract_WithBreakdown_Choices100` vs `BenchmarkExtract_WithoutBreakdown_Choices100` must show the without-breakdown path is measurably faster (cost-recovery delta).
+
+Heap-of-K vs full-sort optimisation (when `WithLimit(N)` is small and `len(choices)` is large): planner / algorithm-performance-reviewer's call. The crossover threshold lives as a private constant (Phase 9 D-08 YAGNI precedent). Observable output is identical because tie-breaking is locked.
+
+### 13.6 Adversarial input — DoS warning [LOAD-BEARING for EXTRACT-05]
+
+> Extract evaluates every choice; its worst-case time is `O(|choices| · per-pair scoring cost)`. Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap `|choices|` and the Scorer's algorithm cardinality, AND should apply a wall-clock budget to the call.
+
+The DoS-warning paragraph appears verbatim in three places: `Extract` godoc as the SECOND paragraph (right after the one-line summary), `docs/extract.md` as a top-level "Security considerations" section, and the `examples/extract-demo/main.go` comment block. security-reviewer signs off on the final wording in plan 10-05.
+
+### 13.7 Tie-breaking invariant
+
+Hits ordered by `(Score desc, Index asc)` per 10-CONTEXT.md D-16. Index uniqueness (D-15) makes the sort key a strict total order; `sort.SliceStable` is belt-and-braces. Property test `PropExtract_TieBreakingStable` verifies the invariant on randomised input. The acceptance test must hit equal-Score Hits at least once in 10,000 trials (planner sets the seed / generator distribution accordingly).
+
+Duplicate `Choice` entries (same Name, possibly different Tag) are accepted silently — each Choice gets its own Hit with its own Index. Same-Name-different-Tag is a legitimate use case (e.g. a database `id` column appearing in two different tables) and the library does not interfere.
+
+### 13.8 Repository layout
+
+```text
+fuzzymatch/
+├── extract.go                # Choice, Hit, ExtractOption, Extract, ExtractOne
+├── extract_options.go        # 5 With* constructors + extractConfig + validation
+├── extract_test.go           # black-box unit tests
+├── extract_options_test.go   # per-option validation tests
+├── extract_property_test.go  # property tests via testing/quick
+├── extract_fuzz_test.go      # native Go fuzz FuzzExtract
+├── extract_bench_test.go     # benchmark suite (6 benchmarks)
+├── extract_golden_test.go    # golden-file diff test
+├── tests/bdd/features/extract.feature  # Gherkin scenarios (≥19)
+├── tests/bdd/steps/extract_steps.go    # godog step definitions
+├── testdata/golden/extract-default.json
+├── examples/extract-demo/main.go       # runnable demo + stdout meta-test
+└── docs/extract.md           # user-facing reference
+```
+
+Extract is in the root `fuzzymatch` package — no sub-package. The repository-layout discipline mirrors the per-file-per-symbol-group convention established in Phases 2 through 9.
+
+---
+
+## 14. Determinism Guarantees
 
 The library guarantees the following determinism properties. Verified by tests and CI.
 
-### 13.1 Algorithm score stability
+### 14.1 Algorithm score stability
 
 Algorithm scores are stable to the last bit across patch versions within a major version. Score from any public `*Score` function in v1.0.0 must equal the same call in v1.5.0 to the last bit. A golden-file test in `testdata/golden/` pins reference vectors per algorithm; any change to the algorithm output requires updating the golden file with an accompanying CHANGELOG entry and a minor version bump.
 
-### 13.2 Scorer composite stability
+### 14.2 Scorer composite stability
 
 `Scorer.Score(a, b)` is deterministic for the same Scorer configuration and the same input. Two calls return byte-identical (to the last bit) results.
 
-### 13.3 Cross-platform determinism
+### 14.3 Cross-platform determinism
 
 Verified by CI matrix: linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64. The cross-platform test runs every algorithm and every default-configured Scorer on a fixed input corpus and asserts byte-identical output across platforms.
 
@@ -1550,17 +1705,17 @@ This is achievable because: (a) all float operations are simple enough (addition
 
 **FMA-defeating double-cast (LOCKED Phase 8.5 Q11b).** Two reduction sites in the library — the Cosine numerator accumulator at `cosine.go:343` and the Scorer composite accumulator at `scorer.go:380` — apply a preemptive `float64(float64(x*y)) + acc` double-cast to defeat compiler-emitted fused multiply-add (FMA) instructions. FMA produces a single rounding step `fma(x, y, acc) = round(x·y + acc)`, whereas the explicit form produces two roundings `round(round(x·y) + acc)`. Go's compiler may emit FMA on arm64 (where the `fmadd` instruction is cheap) but typically does not on amd64 (where FMA was historically optional). The two forms diverge by 1 ULP on inputs that cross the rounding boundary. Pre-emptive remediation costs roughly 1 ns per reduction and guarantees byte-identical cross-platform output for all inputs, including future inputs that happen to cross the ULP threshold. The pattern is documented inline at both sites and is verified by the cross-platform CI matrix golden file.
 
-### 13.4 Map iteration
+### 14.4 Map iteration
 
 Map iteration order in Go is non-deterministic by design. The library uses `map` internally (e.g. for q-gram counting, token-set intersection) but NEVER exposes map iteration order to public output. Internal algorithms that need to iterate a map in a stable order extract keys, sort them, and iterate the sorted slice.
 
 `Scorer.ScoreAll` returns a `map[AlgoID]float64` (typed enum keys per §8.3 + §8.6 SPEC OVERRIDE) — the map itself is returned, and iteration order is non-deterministic. This is documented; consumers requiring stable order should sort the keys.
 
-### 13.5 No init() side effects
+### 14.5 No init() side effects
 
 The library has no `init()` functions doing non-trivial work. The Strcmp95 similarity-character table is initialised via a `var` declaration, not in `init()`.
 
-### 13.6 Property tests
+### 14.6 Property tests
 
 The following properties are verified by property-based tests via `testing/quick`:
 
@@ -1575,11 +1730,11 @@ The following properties are verified by property-based tests via `testing/quick
 
 ---
 
-## 14. Performance Budgets
+## 15. Performance Budgets
 
 Targets (single-core, modern x86_64, Go 1.26+):
 
-### 14.1 Per-algorithm budgets
+### 15.1 Per-algorithm budgets
 
 For ASCII inputs ≤ 50 characters:
 
@@ -1604,7 +1759,7 @@ For ASCII inputs ≤ 50 characters:
 
 For longer inputs (50–500 characters): each algorithm's cost scales per its complexity. Benchmarks at 50/200/500 chars. The Long-input column documents the heap-allocation path for Levenshtein, Jaro, JaroWinkler, Strcmp95, LCSStr (and DL-OSA Unicode-Short) where the stack-buffer optimisation does not apply (Q7c scope note).
 
-### 14.2 Scorer budgets
+### 15.2 Scorer budgets
 
 - Default-configured Scorer (6 algorithms): `Score(a, b)` < 30 µs for ASCII inputs ≤ 50 chars
   - Short (ASCII ≤ 8 chars): ≤ 8 allocations (Phase 8.5 Q8c — the post-Q7a DoubleMetaphone optimisation brings the composite to exactly 8 allocs on Short)
@@ -1612,12 +1767,12 @@ For longer inputs (50–500 characters): each algorithm's cost scales per its co
 - Default-configured Scorer: `ScoreAll(a, b)` adds one allocation (the result map)
 - `Match` matches `Score` cost
 
-### 14.3 Normalisation budgets
+### 15.3 Normalisation budgets
 
 - `Normalise` ASCII input ≤ 50 chars: < 200 ns, ≤ 1 allocation (Phase 8.5 Q7b — the `string(buf)` return is structurally unavoidable; the scratch buffer remains stack-allocated and the prior "0 allocations" claim was incorrect)
 - `Tokenise` ASCII input ≤ 50 chars: < 500 ns, ≤ 2 allocations (token slice + storage; the ASCII fast path returns substrings of the input or of a single scratch buffer — see §10 Tokenisation, Phase 8.5 Q8b)
 
-### 14.4 Benchmark suite
+### 15.4 Benchmark suite
 
 Every algorithm has a benchmark file (`xxx_bench_test.go`) covering short / medium / long inputs. Benchmark output is committed to `bench.txt` per release. CI runs `benchstat` against the last tagged release; > 10% regression on any benchmark fails the build.
 
@@ -1625,9 +1780,9 @@ The benchmark CI job uses a labelled self-hosted runner shared with `axonops/mas
 
 ---
 
-## 15. Testing Strategy
+## 16. Testing Strategy
 
-### 15.1 Unit tests
+### 16.1 Unit tests
 
 External / black-box: `package fuzzymatch_test` in `xxx_test.go` files.
 
@@ -1650,15 +1805,15 @@ The Scorer has `scorer_test.go` covering:
 - DefaultScorer matches documented composition
 - Re-adding the same algorithm overrides the prior weight (last-wins)
 
-### 15.2 Internal tests
+### 16.2 Internal tests
 
 `package fuzzymatch` (not `fuzzymatch_test`) in `xxx_internal_test.go` files. Used for testing unexported correctness invariants — primarily the q-gram extraction, token-set construction, and Strcmp95 similar-character table.
 
-### 15.3 Property tests
+### 16.3 Property tests
 
 In `props_test.go`, using `testing/quick` (stdlib only):
 
-- See section 13.6 for the property list.
+- See section 14.6 for the property list.
 
 **Generator distribution (LOCKED Phase 8.5 Q12b).** The `testing/quick` Generator implementations for input strings in `props_test.go` follow a mixed-shape distribution to exercise edge cases the default `rand.String` cannot reach:
 
@@ -1670,7 +1825,7 @@ In `props_test.go`, using `testing/quick` (stdlib only):
 
 Token-count generators (used by `Tokenise`-aware properties) compute counts via `fuzzymatch.Tokenise` rather than `strings.Fields` — the two diverge on camelCase / acronym boundaries and the test must match the library's actual tokenisation. `quick.MaxCount` defaults are raised to 1000 for cheap properties (allocations, range bounds) and held at the stdlib default (100) for expensive properties (triangle inequality, FMA-sensitive reductions).
 
-### 15.4 Fuzz tests
+### 16.4 Fuzz tests
 
 Native Go fuzzing in `fuzz_test.go`:
 
@@ -1680,11 +1835,11 @@ Native Go fuzzing in `fuzz_test.go`:
 
 Corpus checked into `testdata/fuzz/`. CI runs 60s per fuzzer per build.
 
-### 15.5 Benchmark tests
+### 16.5 Benchmark tests
 
-See section 14. Every algorithm and the Scorer have benchmark files. CI runs benchmarks against the last tagged release via `benchstat`.
+See section 15. Every algorithm and the Scorer have benchmark files. CI runs benchmarks against the last tagged release via `benchstat`.
 
-### 15.6 BDD scenarios
+### 16.6 BDD scenarios
 
 `tests/bdd/` is a separate Go module with its own `go.mod` so consumers do not transitively depend on `cucumber/godog`. Feature files in `tests/bdd/features/`:
 
@@ -1739,7 +1894,7 @@ Feature: Scorer composition and matching
     And Match should return true
 ```
 
-### 15.7 Meta-tests
+### 16.7 Meta-tests
 
 Root-level test files verifying project-level invariants:
 
@@ -1749,7 +1904,7 @@ Root-level test files verifying project-level invariants:
 - `makefile_targets_test.go` — parses Makefile and verifies every target documented in `CONTRIBUTING.md` exists; conversely every target in Makefile is mentioned in `CONTRIBUTING.md`, `README.md`, or has a `## suppress: <reason>` comment.
 - `internal_coverage_test.go` — mirroring `axonops/mask`. Enforces a coverage floor: any drop below the configured threshold (95% overall, 90% per file, 100% on public API) fails the test. Run as part of normal `go test`, not behind a build tag.
 
-### 15.8 Coverage targets
+### 16.8 Coverage targets
 
 - Overall (Floor 1): ≥ 95% line coverage
 - Per file (Floor 2): ≥ 90% line coverage
@@ -1757,7 +1912,7 @@ Root-level test files verifying project-level invariants:
 - CI fails if any threshold is missed
 - Codecov upload for trend visibility
 
-### 15.9 Goroutine leak detection
+### 16.9 Goroutine leak detection
 
 `go.uber.org/goleak` in `TestMain`:
 
@@ -1769,11 +1924,11 @@ func TestMain(m *testing.M) {
 
 The library is pure-function and uses no goroutines. The test catches regressions if anyone introduces background work.
 
-### 15.10 Race detector
+### 16.10 Race detector
 
 CI runs all tests with `go test -race -count=1 ./...`. Required to pass.
 
-### 15.11 Test dependencies
+### 16.11 Test dependencies
 
 `testify`, `cucumber/godog`, `go.uber.org/goleak`. All in `tests/bdd/go.mod` (BDD) or as `_test.go`-only imports via Go's `testdata`-style isolation. The root `go.mod` retains zero non-stdlib `require` lines.
 
@@ -1781,7 +1936,7 @@ Specifically: property tests use `testing/quick` (stdlib). Fuzz tests use native
 
 Trade-off: tests are more verbose without `testify/assert`. Acceptable for the cleanliness benefit. To be revisited at v1.x if the verbosity becomes a maintenance problem.
 
-### 15.12 Cross-validation corpora
+### 16.12 Cross-validation corpora
 
 Cross-validation against external reference implementations is the load-bearing acceptance test for algorithms where re-deriving correctness from the primary source alone is insufficient or fragile. Corpora are generated by a single-purpose Python script (one per tier), pinned by exact dependency version, committed to `testdata/cross-validation/<tier>/vectors.json`, and consumed by a Go loader test that diffs the implementation output against the corpus under a tolerance of `1e-9`.
 
@@ -1812,9 +1967,9 @@ Phase 8.5 Q10 locked the corpus inventory:
 
 ---
 
-## 16. Documentation Requirements
+## 17. Documentation Requirements
 
-### 16.1 README
+### 17.1 README
 
 Structure mirroring `axonops/mask`:
 
@@ -1839,7 +1994,7 @@ Structure mirroring `axonops/mask`:
 19. 🔐 Security
 20. 📄 Licence
 
-### 16.2 docs/
+### 17.2 docs/
 
 - `docs/algorithms.md` — per-algorithm detail: formula, complexity, complexity citations, intended use, comparable references, reference vectors
 - `docs/scorer.md` — Scorer composition, weight semantics, threshold tuning, parametric algorithms
@@ -1849,15 +2004,15 @@ Structure mirroring `axonops/mask`:
 - `docs/performance.md` — benchmark numbers, optimisation notes, profiling tips
 - `docs/faq.md` — common questions, "why not Needleman-Wunsch", "why not Soft-TFIDF", "why not ML embeddings", "why was Metaphone 3 excluded", etc.
 
-### 16.3 llms.txt / llms-full.txt
+### 17.3 llms.txt / llms-full.txt
 
 Following the emerging convention. `llms.txt` is a concise reference; `llms-full.txt` includes full API signatures and examples. Verified in sync with code via `ai_friendly_test.go`.
 
-### 16.4 Inline godoc
+### 17.4 Inline godoc
 
 Every exported symbol has a godoc comment starting with the symbol name. Every algorithm file has the academic source citation at the top of the file. Constants used in algorithms (e.g. `winklerPrefixScale`) are unexported but documented with reference to the originating paper.
 
-### 16.5 example_test.go
+### 17.5 example_test.go
 
 Runnable godoc examples (visible on pkg.go.dev). One example per major use case:
 
@@ -1871,9 +2026,9 @@ Runnable godoc examples (visible on pkg.go.dev). One example per major use case:
 
 ---
 
-## 17. CI/CD Requirements
+## 18. CI/CD Requirements
 
-### 17.1 Workflows
+### 18.1 Workflows
 
 `.github/workflows/`:
 
@@ -1903,7 +2058,7 @@ Runnable godoc examples (visible on pkg.go.dev). One example per major use case:
 
 - `codeql.yml` — GitHub-native CodeQL on every push to `main` and weekly schedule.
 
-### 17.2 Branch protection on main
+### 18.2 Branch protection on main
 
 - Required status checks: lint, vet, markdown-lint, build (all five platforms), test, coverage, fuzz-short, determinism, cross-platform-determinism, BDD, vulncheck, license-check, no-runtime-deps, llms-sync
 - Required approving reviews: 1 from CODEOWNER
@@ -1912,7 +2067,7 @@ Runnable godoc examples (visible on pkg.go.dev). One example per major use case:
 - Conversation resolution required before merge
 - Releases happen exclusively through CI workflows — never tag locally. The devops agent enforces this.
 
-### 17.3 Issue and PR templates
+### 18.3 Issue and PR templates
 
 `.github/ISSUE_TEMPLATE/`:
 
@@ -1922,19 +2077,19 @@ Runnable godoc examples (visible on pkg.go.dev). One example per major use case:
 
 `.github/pull_request_template.md` — what changes, why, testing, performance impact, compatibility impact, CHANGELOG entry.
 
-### 17.4 Dependabot
+### 18.4 Dependabot
 
 - Go modules (PRs grouped: indirect / direct / test-only)
 - GitHub Actions versions
 - Daily check; auto-merge enabled for patch updates that pass CI
 
-### 17.5 CODEOWNERS
+### 18.5 CODEOWNERS
 
 Catch-all maintainer list, with potential per-area refinement (e.g. phonetic algorithms under a domain-expert reviewer once one is identified).
 
 ---
 
-## 18. Repository Layout
+## 19. Repository Layout
 
 ```text
 github.com/axonops/fuzzymatch/
@@ -2035,7 +2190,7 @@ github.com/axonops/fuzzymatch/
 
 ---
 
-## 19. Release Phasing
+## 20. Release Phasing
 
 Phased delivery. Each phase ends with a tagged release. Phase scope is approximate; the actual scope of each tag is governed by what is implemented and tested.
 
@@ -2075,7 +2230,7 @@ API frozen. Final CHANGELOG. Final benchmark numbers in `bench.txt`. Tag `v1.0.0
 
 ---
 
-## 20. Acceptance Criteria
+## 21. Acceptance Criteria
 
 ### Library structure
 
@@ -2168,9 +2323,9 @@ API frozen. Final CHANGELOG. Final benchmark numbers in `bench.txt`. Tag `v1.0.0
 
 ### CI/CD
 
-- [ ] All workflows per section 16.1
-- [ ] Branch protection per section 16.2
-- [ ] Issue templates + PR template per section 16.3
+- [ ] All workflows per section 18.1
+- [ ] Branch protection per section 18.2
+- [ ] Issue templates + PR template per section 18.3
 - [ ] Dependabot configured
 - [ ] CODEOWNERS in place
 - [ ] CI-only releases enforced (devops agent gate)
@@ -2178,7 +2333,7 @@ API frozen. Final CHANGELOG. Final benchmark numbers in `bench.txt`. Tag `v1.0.0
 ### Documentation
 
 - [ ] README mirroring axonops/mask structure with logo, badges, TOC, all sections
-- [ ] All `docs/*.md` per section 15.2
+- [ ] All `docs/*.md` per section 17.2
 - [ ] godoc for every exported symbol with academic citations where relevant
 - [ ] CHANGELOG following Keep-a-Changelog
 - [ ] `llms.txt` and `llms-full.txt` synchronised with code (verified by `ai_friendly_test.go`)
@@ -2193,7 +2348,7 @@ API frozen. Final CHANGELOG. Final benchmark numbers in `bench.txt`. Tag `v1.0.0
 
 ---
 
-## 21. References
+## 22. References
 
 ### Primary algorithmic sources
 
