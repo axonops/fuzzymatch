@@ -227,6 +227,14 @@ conditions from the plan-handoff prompt were honoured:
 
 ## Self-Check: PASSED
 
+Post-push cross-platform CI matrix verified GREEN on all 5 platforms
+(linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64).
+Per-platform `verify-determinism` step + `make check` step both pass
+on every runner — extract-default.json is byte-identical across the
+matrix (the load-bearing DET-05 gate).
+
+CI run: <https://github.com/axonops/fuzzymatch/actions/runs/26256569185>
+
 - `extract_golden_test.go`: VERIFIED via `go test -run TestGolden_ExtractDefault ./...` (passes without -update)
 - `testdata/golden/extract-default.json`: VERIFIED via `jq -e '._metadata.phase == 10 and (.entries | length) >= 12'` (true; 14 entries)
 - `testdata/golden/_staging/extract.json`: VERIFIED via `diff testdata/golden/extract-default.json testdata/golden/_staging/extract.json` (byte-identical)
