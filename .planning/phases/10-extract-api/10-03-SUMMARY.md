@@ -366,3 +366,90 @@ feedback_ci_before_verification_gate satisfied.
 - [x] Cutoff filter inclusive `>=` per D-12
 - [x] 4-branch scoring loop per Q4
 - [x] Validation order matches Q3
+
+
+---
+
+## Plan 10-03 formal reviewer cluster (2026-05-21)
+
+The 9 reviewers per plan 10-03 frontmatter ran in parallel against
+commits `63c4fc0` + `3e3f352`. Polish-commit `dd6e73e` applied two
+findings before plan 10-04 begins.
+
+| Reviewer | Verdict | Notes |
+|---|---|---|
+| api-ergonomics-reviewer (signature lock) | APPROVED-WITH-CONDITIONS | All signatures/types/sort key/error names FINALLY LOCKED. MANDATORY scrub of 9 godoc blocks applied in `dd6e73e` |
+| algorithm-correctness-reviewer | APPROVED | P1..P5 pipeline verbatim; D-10..D-16 each covered; sort comparator + completeness assertion correct; nolint:gocyclo justified |
+| algorithm-performance-reviewer | APPROVED-WITH-CONDITIONS | Q4 branching at option-parsing correct; zero per-Hit alloc on non-breakdown paths; full-sort YAGNI. BLOCKING obligation on plan 10-04 to deliver extract_bench_test.go + bench.txt update |
+| determinism-reviewer | APPROVED | No map iteration on output; sort.SliceStable on strict total order; in-line completeness assertion as defence-in-depth; no math.Pow/Log/Exp/FMA |
+| security-reviewer (DoS sign-off) | APPROVED | DoS warning FINAL SIGN-OFF on placement #1 of 3 (godoc); Tag non-leakage gate sufficient; panic message strips consumer input; truncation guard load-bearing |
+| code-reviewer | APPROVED | 17/17 checks pass; 100% coverage on extract.go functions; British English; no testify in root; nolint:gocyclo mirrors scan.Check precedent |
+| test-writer | APPROVED-WITH-CONDITIONS | All 23 plan-required tests present; 3 black-box error-path tests through Extract added in polish-commit `dd6e73e` |
+| go-quality | APPROVED | All 13 gates green; coverage 97.0%; make check clean |
+| commit-message-reviewer | APPROVED-WITH-CONDITIONS | Header 122 chars on `63c4fc0` is advisory-only over 100-char house practice; body wraps in YAML metadata acceptable |
+
+### Polish-commit `dd6e73e` applied
+
+- **api-ergonomics MANDATORY scrub**: stripped internal planning-doc
+  references (D-XX, plan N-NN, 10-CONTEXT.md, Phase 8.5 Q2, etc.)
+  from 9 consumer-visible godoc blocks across extract.go +
+  extract_options.go. Substantive technical content preserved
+  verbatim (NaN-first guard ordering, XOR timing, contextual cutoff,
+  sort + truncation ordering, completeness assertion). DoS warning
+  paragraph unchanged (already locked by security-reviewer).
+- **test-writer carry-forward**: added 3 black-box error-path tests
+  through real Extract calls (TestExtract_WithCutoff_NaN_*,
+  TestExtract_WithAlgorithmID_OutOfRange_*, TestExtract_WithScorer_
+  Nil_*) closing the plan 10-02 condition.
+
+### Reviewer carry-forwards into downstream plans
+
+**Plan 10-04 (BLOCKING)**:
+- extract_bench_test.go with 6 benchmarks (DefaultScorer_Choices100/1000,
+  WithBreakdown_Choices100, WithoutBreakdown_Choices100,
+  SortCost_Choices1000, ExtractOne_Choices1000) — algorithm-performance
+- bench.txt updated with Extract rows for benchstat regression detection
+- 5 property tests: PropExtract_ScoreDescending,
+  PropExtract_TieBreakingStable (LOAD-BEARING per ROADMAP success
+  criterion 2), PropExtract_AllReturnedIndicesUnique,
+  PropExtract_CutoffInclusive, PropExtract_DeterminismOnRepeatedRuns
+  — algorithm-correctness
+- FuzzExtract with random `[]ExtractOption` permutations including
+  malformed combinations; seeds for multi-KB strings, invalid UTF-8,
+  embedded NULs, 10k corpus, empty Choice.Name in mixed corpus —
+  security + code-reviewer
+- FuzzExtract seed exercising adjacent-duplicate-Index path (or
+  documented unreachability) — code-reviewer
+- TestExtract_WithLimit_MaxInt direct test — security
+- Re-evaluate assertExtractSortKeyComplete overhead at K=1000; gate
+  with //go:build fuzzymatch_asserts if ≥5% of total time —
+  algorithm-performance
+- ExtractOne thin-wrapper preserves D-10..D-16 contract — code-reviewer
+  + algorithm-correctness
+- Delete TestExtractOne_StubReturnsError; remove EXPERIMENTAL marker
+  from ExtractOne godoc — code-reviewer + api-ergonomics
+
+**Plan 10-06**:
+- docs/extract.md "Security considerations" section MUST contain the
+  verbatim DoS-warning paragraph (byte-identical to extract.go:230-236
+  and docs/requirements.md §13.6) — security
+- examples/extract-demo/main.go DoS-warning comment block verbatim —
+  security
+- docs/extract.md Tag opaqueness callout — security
+- llms.txt placement count audit (avoid 4th DoS placement) — security
+- Trim extract.go Design Notes block (lines 69-110) — code-reviewer
+- Drop precise errors.go:249 line number from
+  assertExtractSortKeyComplete godoc — code-reviewer
+- Reshape Extract godoc (now 86 lines) by delegating deep rationale
+  to docs/extract.md — code-reviewer
+- BDD scenario titles use consumer language (not D-XX) — api-ergonomics
+
+**Cross-platform CI**: all 5 matrix platforms GREEN on `63c4fc0` +
+`3e3f352`.
+
+---
+
+*Phase: 10-extract-api*
+*Plan: 10-03*
+*Completed: 2026-05-21*
+*Polished: 2026-05-21 (commit dd6e73e)*
