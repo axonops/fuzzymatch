@@ -26,6 +26,7 @@ package fuzzymatch_test
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -1111,4 +1112,42 @@ func TestExtractOne_ReturnArity(t *testing.T) {
 	_ = hit
 	_ = ok
 	_ = err
+}
+
+// ExampleExtract demonstrates the canonical one-to-many search call:
+// a DefaultScorer-backed Extract over a small two-choice corpus,
+// returning hits sorted (Score desc, Index asc) per the locked
+// tie-break invariant.
+func ExampleExtract() {
+	s := fuzzymatch.DefaultScorer()
+	choices := []fuzzymatch.Choice{
+		{Name: "user_id"},
+		{Name: "userId"},
+	}
+	hits, _ := fuzzymatch.Extract("user_id", choices,
+		fuzzymatch.WithScorer(s),
+		fuzzymatch.WithLimit(2),
+	)
+	for _, h := range hits {
+		fmt.Printf("%s (Index=%d)\n", h.Choice.Name, h.Index)
+	}
+	// Output:
+	// user_id (Index=0)
+	// userId (Index=1)
+}
+
+// ExampleExtractOne demonstrates the single-best-match shape:
+// (Hit, bool, error) where ok=true signals a match exists.
+func ExampleExtractOne() {
+	s := fuzzymatch.DefaultScorer()
+	choices := []fuzzymatch.Choice{
+		{Name: "user_id"},
+		{Name: "userId"},
+	}
+	hit, ok, _ := fuzzymatch.ExtractOne("user_id", choices, fuzzymatch.WithScorer(s))
+	if ok {
+		fmt.Printf("Best: %s\n", hit.Choice.Name)
+	}
+	// Output:
+	// Best: user_id
 }

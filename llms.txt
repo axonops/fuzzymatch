@@ -256,12 +256,13 @@ ExtractOne + Choice + Hit + ExtractOption + the 5 With* constructors +
 runnable examples/extract-demo program. See docs/extract.md for the
 consumer reference.
 
-DoS warning: Extract evaluates every choice; its worst-case time is
-O(|choices| · per-pair scoring cost). Consumers exposing Extract to
-untrusted input (e.g. as a search endpoint backend) MUST cap
-|choices| and the Scorer's algorithm cardinality before calling
-Extract, AND should apply a wall-clock deadline via context
-cancellation or an explicit timeout wrapper. See docs/extract.md
+DoS warning (LOAD-BEARING for EXTRACT-05): the verbatim DoS-warning
+paragraph lives in three consumer-facing placements — Extract's godoc
+in extract.go, docs/extract.md "Security considerations" section, and
+examples/extract-demo/main.go top-of-file comment — plus the spec
+anchor at docs/requirements.md §13.6. Consumers exposing Extract to
+untrusted input MUST cap |choices|, cap the Scorer's algorithm
+cardinality, and apply a wall-clock deadline. See docs/extract.md
 "Security considerations" for concrete cap recommendations.
 
 SPEC OVERRIDE (Phase 10) per 10-CONTEXT.md §1: Choice (no Group, no

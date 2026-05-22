@@ -68,7 +68,7 @@ Section 2: WithAlgorithmID (single-algorithm Levenshtein, top-3)
   Index  Name                      Score
   -----  ------------------------  ------
   [  0]  user_id                   1.0000
-  [  1]  userId                    0.8571
+  [  1]  userId                    0.7143
   [  3]  user_id_v2                0.7000
   (3 hit(s))
 

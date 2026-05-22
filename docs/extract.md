@@ -129,8 +129,8 @@ The full public surface for one-to-many search lives in the root
 
 | Type | Signature | Description |
 |---|---|---|
-| `Choice` | `struct { Name string; Tag any }` | One candidate string + opaque caller-supplied label (D-01). |
-| `Hit` | `struct { Score float64; Choice Choice; Index int; Scores map[AlgoID]float64 }` | One result row. `Scores` is `nil` unless `WithBreakdown` was set (D-03 + D-06). |
+| `Choice` | `struct { Name string; Tag any }` | One candidate string + opaque caller-supplied label. |
+| `Hit` | `struct { Score float64; Choice Choice; Index int; Scores map[AlgoID]float64 }` | One result row. `Scores` is `nil` unless `WithBreakdown` was set. |
 | `ExtractOption` | `func(*extractConfig) error` | Functional-options type for the With\* constructors below. |
 
 ### Functions
