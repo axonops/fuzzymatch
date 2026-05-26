@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
-status: verifying
-stopped_at: Phase 10 plan 10-06 (docs + example finalisation) complete; awaiting phase verification gate
-last_updated: "2026-05-22T15:00:00.000Z"
+status: in_progress
+stopped_at: Phase 10 (Extract API) complete and verified at f2965f2; Phase 11 (Integration shakedown / v1.0.0) is next
+last_updated: "2026-05-26T16:30:00.000Z"
 progress:
   total_phases: 12
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 71
   completed_plans: 76
   percent: 95
@@ -24,27 +24,26 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 10
-Plan: 10-06 (documentation finalisation) complete; awaiting Phase 10 verification gate (orchestrator-initiated workflow)
-Status: All six Phase 10 plans landed on main. Plan 10-06 closes the
-phase with docs/extract.md authored from scratch (463 lines), the
-runnable examples/extract-demo/ program (4 sections + stdout meta-
-test + LOAD-BEARING DoS warning third placement), cross-references
-from docs/scorer.md + docs/tuning.md + README.md, llms.txt +
-llms-full.txt sync (no fourth DoS-warning copy), CHANGELOG.md
-[Unreleased] finalised for plans 10-03..10-06, REQUIREMENTS.md
-EXTRACT-01..05 all flipped to Complete, and the deferred-to-10-06
-cluster from plan 10-03 code-reviewer applied (Extract godoc reshape
-86→47 lines + Design Notes trim 42→21 lines + errors.go line-number
-refs dropped). DoS warning placement audit: 3 consumer-facing copies
-(extract.go + docs/extract.md + examples/extract-demo/main.go) + 1
-spec anchor (docs/requirements.md §13.6); llms files reference rather
-than embed. Local make check / make test-bdd / make verify-
-determinism / make verify-llms-sync all green. Push to origin and
-CI green across the cross-platform matrix is the load-bearing pre-
-gate before the verification workflow runs.
+Phase: 10 ✅ complete (verified at f2965f2 on 2026-05-26)
+Plan: Phase 10 verification gate passed — 5/5 ROADMAP success
+criteria PASS and 5/5 EXTRACT-0x requirements SATISFIED per
+`.planning/phases/10-extract-api/VERIFICATION.md`.
+Status: All six Phase 10 plans plus the 10-06 reviewer-polish
+scrub-residue commit f2965f2 are on main with full cross-platform
+CI matrix green (CI 1h0m, Security 36s, CodeQL 1m40s, License
+Headers 9s). The shipped surface — `Extract`, `ExtractOne`,
+`Choice`, `Hit`, `ExtractOption`, `WithScorer`, `WithAlgorithmID`,
+`WithCutoff`, `WithLimit`, `WithBreakdown`, and the five new
+sentinels — is consumer-ready: docs/extract.md cleaned of internal
+terminology (D-NN ids, plan-NN cross-refs, agent names, ROADMAP /
+LOAD-BEARING annotations stripped), llms-full.txt's stale
+EXPERIMENTAL placeholder paragraph rewritten to describe the
+shipped state, MD040 fence-tag fixed, and the DoS-warning paragraph
+present in its three canonical placements (extract.go,
+docs/extract.md, examples/extract-demo/main.go). Phase 11
+(Integration shakedown + v1.0.0 signed release) is next.
 
-Progress: [██████████] 100% (6 of 6 plans in Phase 10 complete)
+Progress: [██████████] 100% (Phase 10 complete and verified)
 
 ### Phase 10 plan summary
 
@@ -53,7 +52,9 @@ Progress: [██████████] 100% (6 of 6 plans in Phase 10 comple
 - ✅ **10-03** Extract core implementation — extract.go Extract body (Q3 validation pipeline + D-11 contextual cutoff + Q4 4-branch scoring loop + D-12 inclusive `>=` + D-16 sort.SliceStable + D-13 limit + Q5 in-line completeness assertion); assertExtractSortKeyComplete unexported helper (reuses ErrInternalInvariantViolated per A6 — NO new sentinel); 24 black-box behavioural tests + 4 white-box assertion tests; coverage extract.go 100% / overall 97.0%. Commit 63c4fc0 on main.
 - ✅ **10-04** ExtractOne + property + fuzz + bench — extract.go ExtractOne body (thin-wrapper appending WithLimit(1)); EXPERIMENTAL marker + runtime placeholder removed; TestExtractOne_StubReturnsError deleted; 7 positive-case ExtractOne tests + TestExtract_WithLimit_MaxInt added; extract_property_test.go (4 properties via testing/quick incl. LOAD-BEARING TestPropExtract_TieBreakingStable, 1007 equal-Score observations); extract_fuzz_test.go (FuzzExtract — 22 seeds, 7-axis fuzz, 88,162 execs / 291 new paths / 0 panics in 5s local run); extract_bench_test.go (6 benchmarks); bench.txt + 60 baseline rows. Q1 (heap-of-K) DEFER (sort within 0.3% of total at K=1000); Q4 (WithBreakdown delta) VALIDATED (+3.3% wall-time, +200 allocs at K=100). Coverage extract.go / extract_options.go 100.0%. Commit 76bc87b on main.
 - ✅ **10-05** Testing finalisation — testdata/golden/extract-default.json (14 entries: 12 mandatory CONTEXT §6 + 2 discretionary D-10 + D-15); testdata/golden/_staging/extract.json; extract_golden_test.go (TestGolden_ExtractDefault + TestGolden_ExtractDefault_Staging following scorer / scan golden shape); tests/bdd/features/extract.feature (20 scenarios + Scenario Outline × 5 — covers all 19 mandatory CONTEXT §7 + 1 discretionary @breakdown nil-Scores companion; consumer-language titles); tests/bdd/steps/extract_steps.go (ExtractContext + InitExtractSteps + 25 step bindings); tests/bdd/steps/algorithms_steps.go wires InitExtractSteps; extract_test.go consolidates TestExtract_WithCutoff and TestExtract_ContextualCutoff into t.Run subtests (closes plan 10-04 test-writer carry-forward C3). 336 BDD scenarios pass (was 316). make verify-determinism + make test-bdd + make check all green; coverage 97.0%. Commits e88d018 + fecd6eb + 2fb93e7 on main.
-- ✅ **10-06** Documentation finalisation — docs/extract.md authored from scratch (463 lines) using docs/scan.md as the structural template; examples/extract-demo/ runnable demo with 4 sections + stdout meta-test + LOAD-BEARING DoS warning third placement; docs/scorer.md + docs/tuning.md + README.md cross-references added; llms.txt + llms-full.txt fully synced (no fourth DoS-warning copy per plan 10-03 security-reviewer carry-forward); CHANGELOG.md [Unreleased] finalised with entries for plans 10-03..10-06; .planning/REQUIREMENTS.md EXTRACT-01..05 all flipped to Complete; extract.go Extract godoc reshaped 86→47 lines + Design Notes block trimmed 42→21 lines; extract_options.go errors.go line-number refs dropped. Four atomic commits on main: docs(extract) authored + examples(extract) shipped + refactor(extract) godoc reshape + docs(10-06) llms+CHANGELOG+REQUIREMENTS. Local make check + make test-bdd + make verify-determinism + make verify-llms-sync all green.
+- ✅ **10-06** Documentation finalisation — docs/extract.md authored from scratch using docs/scan.md as the structural template; examples/extract-demo/ runnable demo with 4 sections + stdout meta-test + DoS warning third placement; docs/scorer.md + docs/tuning.md + README.md cross-references added; llms.txt + llms-full.txt fully synced; CHANGELOG.md [Unreleased] finalised; .planning/REQUIREMENTS.md EXTRACT-01..05 all flipped to Complete; extract.go Extract godoc reshape + Design Notes trim. Five atomic commits on main: docs(extract) authored + examples(extract) shipped + refactor(extract) godoc reshape + docs(10-06) llms+CHANGELOG+REQUIREMENTS + the f2965f2 scrub-residue polish (consumer-doc internal-terminology strip, MD040 fence tag, llms-full.txt Phase 10 paragraph rewrite). Cross-platform CI matrix green at f2965f2.
+
+Phase 10 verification gate passed on 2026-05-26 — see `.planning/phases/10-extract-api/VERIFICATION.md` for the per-criterion attestation.
 
 ## Performance Metrics
 
@@ -163,7 +164,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-05-22T00:30:00.000Z
-Stopped at: Phase 10 plan 10-05 (testing finalisation) complete; awaiting checkpoint:human-verify before plan 10-06
-Resume file: 
-.planning/phases/10-extract-api/10-05-SUMMARY.md
+Last session: 2026-05-26T16:30:00.000Z
+Stopped at: Phase 10 complete and verified at f2965f2; awaiting Phase 11 entry (Integration shakedown + v1.0.0 signed release)
+Resume file:
+.planning/phases/10-extract-api/VERIFICATION.md
