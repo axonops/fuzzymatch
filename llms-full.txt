@@ -1433,7 +1433,7 @@ The Extract surface finds the top-N candidates in a list most similar to a query
 
 **DoS warning** (LOAD-BEARING for EXTRACT-05): the verbatim DoS-warning paragraph lives in exactly three consumer-facing placements — Extract's godoc (`extract.go`), `docs/extract.md` Security considerations section, and the `examples/extract-demo/main.go` top-of-file comment block — plus the authoritative spec anchor at `docs/requirements.md` §13.6. Read it there for the LOCKED wording; consumers exposing Extract to untrusted input MUST cap `|choices|`, cap the Scorer's algorithm cardinality, and apply a wall-clock deadline.
 
-The Phase 10 foundation skeleton on `main` ships the Choice + Hit types, Extract + ExtractOne function stubs returning EXPERIMENTAL placeholder errors, ExtractOption forward declaration, and the 5 new sentinels. Subsequent v0.x releases land the option-validation pipeline, the Extract body (validation + scoring + sort + cutoff + limit + completeness assertion), ExtractOne's thin-wrapper body, property + fuzz + bench coverage, golden + BDD, and `docs/extract.md` + `examples/extract-demo/`.
+Phase 10 ships the full Extract / ExtractOne implementation on `main`: the Choice + Hit types, the canonical ExtractOption + extractConfig pair, the five `With*` constructors (`WithScorer`, `WithAlgorithmID`, `WithCutoff`, `WithLimit`, `WithBreakdown`) with NaN-first parameter-strict guards on numeric inputs, the Extract body (validation pipeline + XOR scoring-mode check + contextual cutoff resolution + 4-branch scoring loop + `sort.SliceStable` on (Score desc, Index asc) + inclusive cutoff filter + limit cap + in-line completeness assertion), the thin-wrapper ExtractOne body, five new sentinels (`ErrMissingScorer`, `ErrConflictingScorer`, `ErrInvalidCutoff`, `ErrInvalidLimit`, `ErrInvalidChoice` — `errors.Join` collect-all over offending Choice indices), reuse of `ErrEmptyScorer` + `ErrInvalidAlgoID` + `ErrInternalInvariantViolated`, the `testdata/golden/extract-default.json` cross-platform golden fixture, 20 BDD scenarios in `tests/bdd/features/extract.feature`, four property tests (range bounds, determinism across runs, deterministic-with-cutoff, tie-breaking stability), `FuzzExtract` over a 7-axis input space, six `BenchmarkExtract_*` benchmarks committed to `bench.txt`, `docs/extract.md` (consumer reference), and the runnable `examples/extract-demo/` program with its stdout-pinning meta-test. Coverage: 100% on `extract.go` and `extract_options.go`; overall 97%.
 
 ```go
 // Choice is one candidate string in an Extract or ExtractOne call.
@@ -1465,35 +1465,39 @@ type Hit struct {
     Scores map[AlgoID]float64   // nil unless WithBreakdown() set
 }
 
-// ExtractOption is the functional-options type. The 5 With*
-// constructors (WithScorer, WithAlgorithmID, WithCutoff, WithLimit,
-// WithBreakdown) land in plan 10-02 (extract_options.go).
+// ExtractOption is the functional-options type used by Extract /
+// ExtractOne. The five With* constructors (WithScorer,
+// WithAlgorithmID, WithCutoff, WithLimit, WithBreakdown) live in
+// extract_options.go.
 type ExtractOption func(*extractConfig) error
 
 // Extract returns the top candidates in choices most similar to
-// query, sorted (Score desc, Index asc) per D-16. Returns []Hit{}
-// (non-nil empty slice) on no matches per D-08.
+// query, scored either by a composite *Scorer (via WithScorer) or a
+// single algorithm (via WithAlgorithmID). The returned []Hit is
+// sorted by (Score desc, Index asc); a non-nil empty slice is
+// returned when no choices pass the effective cutoff.
 //
-// EXPERIMENTAL: this API is being built out incrementally. The
-// surface is stable but the body is not yet implemented in v0.x —
-// calling Extract returns a placeholder error.
+// DoS warning: Extract evaluates every choice; its worst-case time
+// is O(|choices| · per-pair scoring cost). Consumers exposing
+// Extract to untrusted input MUST cap |choices| and the Scorer's
+// algorithm cardinality before calling Extract, AND should apply a
+// wall-clock deadline via context cancellation or an explicit
+// timeout wrapper. See docs/extract.md "Security considerations".
 func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)
 
 // ExtractOne returns the single best Hit and ok=true, or zero-Hit
-// and ok=false on no match. Error precedes the comma-ok pair so
-// consumers distinguish "no match" from "config invalid" (D-05).
-//
-// EXPERIMENTAL: this API is being built out incrementally. The
-// surface is stable but the body is not yet implemented in v0.x —
-// calling ExtractOne returns a placeholder error.
+// and ok=false on no match. The error precedes the comma-ok pair so
+// consumers can distinguish "no match" (Hit{}, false, nil) from
+// "config invalid" (Hit{}, false, non-nil). Thin wrapper around
+// Extract — appends WithLimit(1) and returns hits[0].
 func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)
 
-// The 5 With* functional options (signatures only — implementations land in plan 10-02):
-func WithScorer(s *Scorer) ExtractOption     // composite-scoring mode (D-04)
-func WithAlgorithmID(id AlgoID) ExtractOption        // single-algorithm mode (D-04)
-func WithCutoff(t float64) ExtractOption      // emission filter, `>=` inclusive (D-12)
-func WithLimit(n int) ExtractOption           // result-count cap; 0 = unlimited (D-13)
-func WithBreakdown() ExtractOption            // populate Hit.Scores (idiomatic Go presence-enables idiom, D-07)
+// The 5 With* functional options:
+func WithScorer(s *Scorer) ExtractOption       // composite-scoring mode (XOR with WithAlgorithmID)
+func WithAlgorithmID(id AlgoID) ExtractOption  // single-algorithm mode (XOR with WithScorer)
+func WithCutoff(t float64) ExtractOption       // emission filter, `>=` inclusive
+func WithLimit(n int) ExtractOption            // result-count cap; 0 = unlimited
+func WithBreakdown() ExtractOption             // populate Hit.Scores (presence-enables idiom)
 ```
 
 ### Input validation and diagnostics (validate.go + warn_kind.go)

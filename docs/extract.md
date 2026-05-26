@@ -137,8 +137,8 @@ The full public surface for one-to-many search lives in the root
 
 | Function | Signature | Description |
 |---|---|---|
-| `Extract` | `func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)` | Returns top-N best matches sorted by `(Score desc, Index asc)`; non-nil empty slice on no-match (D-08). |
-| `ExtractOne` | `func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)` | Returns the single best `Hit`; `(zero-Hit, false, nil)` on no-match, `(zero-Hit, false, err)` on config error (D-05). |
+| `Extract` | `func Extract(query string, choices []Choice, opts ...ExtractOption) ([]Hit, error)` | Returns top-N best matches sorted by `(Score desc, Index asc)`; non-nil empty slice on no-match. |
+| `ExtractOne` | `func ExtractOne(query string, choices []Choice, opts ...ExtractOption) (Hit, bool, error)` | Returns the single best `Hit`; `(zero-Hit, false, nil)` on no-match, `(zero-Hit, false, err)` on config error. |
 
 ### Options
 
@@ -170,11 +170,9 @@ Never match the error message string.
 
 The surface above — `Extract`, `ExtractOne`, `Choice`, `Hit`,
 `WithScorer`, `WithAlgorithmID`, `WithCutoff`, `WithLimit`,
-`WithBreakdown`, and the five new sentinels — was settled by the
-`api-ergonomics-reviewer` agent across Phase 10. The single-algorithm
-option name is canonically `WithAlgorithmID` (renamed from the earlier
-abbreviated `WithAlgo` in plan 10-02 for With\*Algorithm\* family
-alignment).
+`WithBreakdown`, and the five new sentinels — is stable as of v1.0.
+The single-algorithm option is canonically `WithAlgorithmID`, named
+to align with the `WithAlgorithm` family on `Scorer`.
 
 ---
 
@@ -188,7 +186,7 @@ Extract calls `Scorer.Score` (or `Scorer.ScoreAndAll` when
 **effective cutoff** via `composite >= effectiveCutoff` (inclusive).
 `Scorer.Match` is never consulted by Extract.
 
-**Contextual default cutoff** (D-11) — when `WithCutoff` is absent:
+**Contextual default cutoff** — when `WithCutoff` is absent:
 
 | Configuration | Effective cutoff |
 |---|---|
@@ -207,26 +205,26 @@ sorted; cap output with `WithLimit(N)` or filter with `WithCutoff(t)`.
 ## Validation surface
 
 Each parameter and each data element is classified under the
-data-vs-parameter framework (Phase 8.5 Q2): **parameter-strict** inputs
-fail fast at option-time; **corpus-strict** inputs collect all
-offending indices and report via `errors.Join`; **lenient** inputs pass
-through without error and are scored normally.
+data-vs-parameter framework: **parameter-strict** inputs fail fast at
+option-time; **corpus-strict** inputs collect all offending indices
+and report via `errors.Join`; **lenient** inputs pass through without
+error and are scored normally.
 
 | Input | Classification | Sentinel | Notes |
 |---|---|---|---|
-| `WithScorer` / `WithAlgorithmID` (exactly one) | parameter-strict | `ErrMissingScorer` (neither) / `ErrConflictingScorer` (both) | XOR check at Extract entry — D-04. |
+| `WithScorer` / `WithAlgorithmID` (exactly one) | parameter-strict | `ErrMissingScorer` (neither) / `ErrConflictingScorer` (both) | XOR check at Extract entry. |
 | `WithCutoff(t)` | parameter-strict | `ErrInvalidCutoff` | NaN-first guard precedes range check (NaN compares false to every range op). |
 | `WithLimit(n)` | parameter-strict | `ErrInvalidLimit` | Negative rejected; `n=0` is unlimited (RapidFuzz convention). |
 | `WithAlgorithmID(id)` | parameter-strict | `ErrInvalidAlgoID` | Out-of-range / nil-dispatch rejected at option-time. |
 | `WithScorer(s)` | parameter-strict | `ErrEmptyScorer` | `nil` receiver rejected at option-time. |
 | `choices[].Name` empty | corpus-strict | `ErrInvalidChoice` via `errors.Join` | Every offending index appears in the joined error chain. |
 | `query` (empty) | lenient | n/a | Algorithm's per-input empty-string rule applies (most return 0.0; identity returns 1.0). |
-| `choices` (empty or nil) | lenient | n/a | Returns `([]Hit{}, nil)` — non-nil empty slice per D-08. |
+| `choices` (empty or nil) | lenient | n/a | Returns `([]Hit{}, nil)` — non-nil empty slice. |
 
-The collect-all behaviour for `ErrInvalidChoice` mirrors Phase 9 D-03 /
-D-05 / D-06: a single Extract call with multiple empty-Name Choices
-produces a single joined error wrapping every offending index. Walk
-the chain via `errors.Is` + `Unwrap() []error` (Go 1.20+).
+The collect-all behaviour for `ErrInvalidChoice` mirrors `scan.Check`:
+a single Extract call with multiple empty-Name Choices produces a
+single joined error wrapping every offending index. Walk the chain
+via `errors.Is` + `Unwrap() []error` (Go 1.20+).
 
 **Tag opaqueness — security callout.** `Choice.Tag` is NEVER
 stringified into error messages or panic values. Only the int index
@@ -244,8 +242,7 @@ security contract as `scan.Item.Tag`.
 two runs on the same input — on any platform, with any Go minor
 version that the project supports — produce byte-identical output.
 
-The sort key is `(Score desc, Index asc)` per D-16 (locked by ROADMAP
-Phase 10 success criterion 2):
+The sort key is `(Score desc, Index asc)`:
 
 1. **Score (descending).** Higher composite score comes first.
 2. **Index (ascending).** Tie-breaker: lower input-slice position
@@ -254,15 +251,15 @@ Phase 10 success criterion 2):
    modifies it.
 
 `sort.SliceStable` is used. The `Index` field is unique by
-construction (D-15 — every Choice gets its own Hit with its own
-Index, even when Names duplicate), which makes the 2-tuple sort key a
-strict total order on every valid input. The
-`assertExtractSortKeyComplete` helper in extract.go panics with a
-value wrapping `ErrInternalInvariantViolated` if two adjacent hits
-ever share the same Index after sort — this is unreachable under
-correct usage and exists as defence-in-depth (see `errors.go` for the
+construction — every Choice gets its own Hit with its own Index, even
+when Names duplicate — which makes the 2-tuple sort key a strict
+total order on every valid input. The library performs an internal
+completeness assertion: if two adjacent hits ever share the same
+Index after sort it panics with a value wrapping
+`ErrInternalInvariantViolated`. This is unreachable under correct
+usage and exists as defence-in-depth (see `errors.go` for the
 sentinel godoc). The property test `TestPropExtract_TieBreakingStable`
-is the LOAD-BEARING regression gate for D-16.
+is the regression gate for tie-break stability.
 
 ---
 
@@ -271,9 +268,9 @@ is the LOAD-BEARING regression gate for D-16.
 Extract output is deterministic. Two `Extract` calls with the same
 input and the same option set produce byte-identical `[]Hit` output.
 
-- **Sort key complete by construction.** Index uniqueness (D-15)
-  makes `(Score desc, Index asc)` a strict total order on every
-  valid input.
+- **Sort key complete by construction.** Index uniqueness makes
+  `(Score desc, Index asc)` a strict total order on every valid
+  input.
 - **Golden file.** `testdata/golden/extract-default.json` joins the
   cross-platform CI golden inventory; `make verify-determinism`
   runs `TestGolden_ExtractDefault` on every CI platform
@@ -281,8 +278,8 @@ input and the same option set produce byte-identical `[]Hit` output.
   windows/amd64).
 - **Property test.** `TestPropExtract_DeterministicAcrossRuns`
   verifies byte-identical output across repeated runs on randomised
-  input. `TestPropExtract_TieBreakingStable` verifies D-16 invariant
-  under randomised tie-inducing distributions.
+  input. `TestPropExtract_TieBreakingStable` verifies the
+  tie-breaking invariant under randomised tie-inducing distributions.
 - **No map iteration on output paths.** The `Hit.Scores` map's
   iteration order is non-deterministic per Go semantics; consumers
   requiring stable ordering sort the AlgoID keys themselves (e.g.
@@ -298,7 +295,7 @@ and `docs/requirements.md` §14 (Determinism Guarantees).
 
 Worst-case time:
 
-```
+```text
 T(Extract) = T(Scorer.Score) × len(choices)   + O(len(choices) · log K)
 ```
 
@@ -347,7 +344,7 @@ equivalent for the all-pairs shape.
 
 ## Security considerations
 
-Extract evaluates every choice; its worst-case time is O(|choices| · per-pair scoring cost). Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap |choices| and the Scorer's algorithm cardinality before calling Extract, AND should apply a wall-clock deadline via context cancellation or an explicit timeout wrapper. See docs/extract.md "Security considerations" for concrete cap recommendations.
+Extract evaluates every choice; its worst-case time is O(|choices| · per-pair scoring cost). Consumers exposing Extract to untrusted input (e.g. as a search endpoint backend) MUST cap |choices| and the Scorer's algorithm cardinality before calling Extract, AND should apply a wall-clock deadline via context cancellation or an explicit timeout wrapper. Concrete cap recommendations follow below.
 
 ### Concrete cap recommendations
 
@@ -402,23 +399,6 @@ sampling, no early-termination heuristic. It scores every choice
 exactly once, deterministically. Security caps are the caller's
 responsibility.
 
-### LOAD-BEARING DoS-warning placement
-
-The verbatim DoS-warning paragraph appears in three load-bearing
-placements:
-
-1. The `Extract` godoc as the second paragraph
-   ([extract.go](../extract.go) — security-reviewer signed off in
-   plan 10-03).
-2. This section of `docs/extract.md`.
-3. The top-of-file comment block in
-   [`examples/extract-demo/main.go`](../examples/extract-demo/main.go).
-
-These three placements are byte-identical and `security-reviewer`
-verifies the consistency in the plan 10-06 review. The
-`docs/requirements.md` §13.6 anchor reproduces the same paragraph in
-the spec.
-
 ---
 
 ## Concurrency
@@ -426,8 +406,8 @@ the spec.
 `Extract` is a pure function with respect to its arguments. Two
 goroutines may call `Extract` simultaneously — with the same `*Scorer`,
 the same `choices` slice, or different ones — without synchronisation.
-The `*Scorer` itself is **immutable after construction** (Phase 8
-guarantee — see [`scorer.md`](scorer.md)) and safe for concurrent use.
+The `*Scorer` itself is **immutable after construction** (see
+[`scorer.md`](scorer.md)) and safe for concurrent use.
 
 `Extract` allocates a fresh result slice per call; it never mutates the
 input `choices` slice. Callers may concurrently mutate `choices` from
@@ -460,4 +440,4 @@ choice list is mutable.
 - Source files: [`extract.go`](../extract.go),
   [`extract_options.go`](../extract_options.go).
 - Authoritative spec: `docs/requirements.md` §13 (Layer 2.5 — Extract
-  API). The LOAD-BEARING DoS-warning anchor lives at §13.6.
+  API). The DoS-warning anchor lives at §13.6.
