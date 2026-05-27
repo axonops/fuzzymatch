@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
-status: in_progress
-stopped_at: Phase 10 (Extract API) complete and verified at f2965f2; Phase 11 (Integration shakedown / v1.0.0) is next
-last_updated: "2026-05-26T16:30:00.000Z"
+status: verifying
+stopped_at: Phase 10 (Extract API) verifier PASSED at f2965f2; phase-wide gsd-code-reviewer + 4 scrub-commit reviewers running before final close
+last_updated: "2026-05-27T00:00:00.000Z"
 progress:
   total_phases: 12
-  completed_phases: 12
+  completed_phases: 11
   total_plans: 71
   completed_plans: 76
   percent: 95
@@ -24,26 +24,30 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 10 ✅ complete (verified at f2965f2 on 2026-05-26)
-Plan: Phase 10 verification gate passed — 5/5 ROADMAP success
-criteria PASS and 5/5 EXTRACT-0x requirements SATISFIED per
-`.planning/phases/10-extract-api/VERIFICATION.md`.
-Status: All six Phase 10 plans plus the 10-06 reviewer-polish
-scrub-residue commit f2965f2 are on main with full cross-platform
-CI matrix green (CI 1h0m, Security 36s, CodeQL 1m40s, License
-Headers 9s). The shipped surface — `Extract`, `ExtractOne`,
-`Choice`, `Hit`, `ExtractOption`, `WithScorer`, `WithAlgorithmID`,
-`WithCutoff`, `WithLimit`, `WithBreakdown`, and the five new
-sentinels — is consumer-ready: docs/extract.md cleaned of internal
-terminology (D-NN ids, plan-NN cross-refs, agent names, ROADMAP /
-LOAD-BEARING annotations stripped), llms-full.txt's stale
-EXPERIMENTAL placeholder paragraph rewritten to describe the
-shipped state, MD040 fence-tag fixed, and the DoS-warning paragraph
-present in its three canonical placements (extract.go,
-docs/extract.md, examples/extract-demo/main.go). Phase 11
-(Integration shakedown + v1.0.0 signed release) is next.
+Phase: 10 verifier PASSED at f2965f2; extra phase-level gates running before final close.
+Plan: gsd-verifier returned 5/5 ROADMAP success criteria PASS and
+5/5 EXTRACT-0x requirements SATISFIED per
+`.planning/phases/10-extract-api/VERIFICATION.md`. At human request,
+two additional gate sweeps are running before Phase 10 is sealed:
+(a) phase-wide gsd-code-reviewer over all Phase 10 commits
+(4bc60bc..ea56f86 minus the rollback) and (b) four project
+reviewers (code-reviewer, docs-writer, determinism-reviewer,
+security-reviewer) against the f2965f2 scrub-residue commit that
+was originally outside the per-plan reviewer cycle.
+Status: All six Phase 10 plans plus the f2965f2 scrub-residue
+commit are on main with full cross-platform CI matrix green
+(CI 1h0m, Security 36s, CodeQL 1m40s, License Headers 9s). The
+shipped surface — `Extract`, `ExtractOne`, `Choice`, `Hit`,
+`ExtractOption`, `WithScorer`, `WithAlgorithmID`, `WithCutoff`,
+`WithLimit`, `WithBreakdown`, and the five new sentinels — is
+consumer-ready: docs/extract.md cleaned of internal terminology,
+llms-full.txt's stale EXPERIMENTAL placeholder paragraph rewritten,
+MD040 fence-tag fixed, DoS-warning paragraph present in three
+canonical placements (extract.go + docs/extract.md +
+examples/extract-demo/main.go). Phase 10 stays in `verifying`
+until the extra reviewer sweeps clear.
 
-Progress: [██████████] 100% (Phase 10 complete and verified)
+Progress: [██████████] 100% (6 of 6 plans in Phase 10 complete; phase-level reviewer sweeps in progress)
 
 ### Phase 10 plan summary
 
@@ -164,7 +168,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-05-26T16:30:00.000Z
-Stopped at: Phase 10 complete and verified at f2965f2; awaiting Phase 11 entry (Integration shakedown + v1.0.0 signed release)
+Last session: 2026-05-27T00:00:00.000Z
+Stopped at: Phase 10 verifier PASSED at f2965f2; extra phase-level reviewer sweeps in flight (phase-wide gsd-code-reviewer + 4 scrub-commit reviewers). Phase 10 stays open until they clear.
 Resume file:
 .planning/phases/10-extract-api/VERIFICATION.md
