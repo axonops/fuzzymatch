@@ -1397,48 +1397,47 @@ var ErrInternalInvariantViolated = errors.New("fuzzymatch: internal invariant vi
 // invariant is violated. Discriminate via recover() + errors.Is.
 var ErrInvalidSWGParam = errors.New("fuzzymatch: invalid Smith-Waterman-Gotoh parameters")
 
-// ErrInvalidCutoff (Phase 10 D-12) — WithCutoff(t) received NaN,
-// ±Inf, or a value outside [0.0, 1.0]. Parameter-strict per Phase 8.5
-// Q2 framework; mirrors ErrInvalidThreshold's strict shape.
+// ErrInvalidCutoff — WithCutoff(t) received NaN, ±Inf, or a value
+// outside [0.0, 1.0]. Parameter-strict; mirrors ErrInvalidThreshold's
+// strict shape on the Scorer surface.
 var ErrInvalidCutoff = errors.New("fuzzymatch: invalid cutoff (must be finite, in [0.0, 1.0])")
 
-// ErrInvalidLimit (Phase 10 D-13) — WithLimit(n) received a
-// negative value. 0 means unlimited; positive integers cap.
+// ErrInvalidLimit — WithLimit(n) received a negative value. 0 means
+// unlimited; positive integers cap.
 var ErrInvalidLimit = errors.New("fuzzymatch: invalid limit (must be non-negative; 0 means unlimited)")
 
-// ErrInvalidChoice (Phase 10 D-14) — Extract / ExtractOne received
-// one or more Choice values with empty Name. Multi-error wrapping
-// via errors.Join collects every offending index in a single
-// round-trip; errors.Is walks Unwrap() []error per Go 1.20+.
-// Choice.Tag is NEVER stringified into the error chain (security
-// guarantee).
+// ErrInvalidChoice — Extract / ExtractOne received one or more
+// Choice values with empty Name. Multi-error wrapping via
+// errors.Join collects every offending index in a single round-trip;
+// errors.Is walks Unwrap() []error per Go 1.20+. Choice.Tag is NEVER
+// stringified into the error chain (security guarantee).
 var ErrInvalidChoice = errors.New("fuzzymatch: invalid choice (empty Name)")
 
-// ErrMissingScorer (Phase 10 D-04) — Extract / ExtractOne was called
-// without either WithScorer or WithAlgorithmID. Exactly one of the two is
-// required (XOR rule); there is no implicit default Scorer.
+// ErrMissingScorer — Extract / ExtractOne was called without either
+// WithScorer or WithAlgorithmID. Exactly one of the two is required
+// (XOR rule); there is no implicit default Scorer.
 var ErrMissingScorer = errors.New("fuzzymatch: missing scoring option (pass WithScorer or WithAlgorithmID to Extract)")
 
-// ErrConflictingScorer (Phase 10 D-04) — Extract / ExtractOne
-// received BOTH WithScorer and WithAlgorithmID. XOR rule: neither and both
-// are equally invalid; choose one scoring path per call.
+// ErrConflictingScorer — Extract / ExtractOne received BOTH
+// WithScorer and WithAlgorithmID. XOR rule: neither and both are
+// equally invalid; choose one scoring path per call.
 var ErrConflictingScorer = errors.New("fuzzymatch: conflicting scoring options (Extract accepts WithScorer or WithAlgorithmID but not both)")
 ```
 
-### Extract / ExtractOne one-to-many search (extract.go — Phase 10 complete)
+### Extract / ExtractOne one-to-many search (extract.go)
 
-The Extract surface finds the top-N candidates in a list most similar to a query string. RapidFuzz `process.extract`-equivalent at the behavioural level. Layered atop the Phase 8 `*Scorer` (composite mode) AND direct `AlgoID` dispatch (single-algorithm mode). Lives in the root `fuzzymatch` package (NOT a sub-package — unlike `scan`). Phase 10 ships the full implementation: Extract + ExtractOne + Choice + Hit + ExtractOption + 5 `With*` constructors + 5 new sentinels + cross-platform golden file + BDD scenarios + the runnable `examples/extract-demo` program. See `docs/extract.md` for the consumer reference.
+The Extract surface finds the top-N candidates in a list most similar to a query string. RapidFuzz `process.extract`-equivalent at the behavioural level. Layered atop the `*Scorer` (composite mode) AND direct `AlgoID` dispatch (single-algorithm mode). Lives in the root `fuzzymatch` package (NOT a sub-package — unlike `scan`). See `docs/extract.md` for the consumer reference.
 
-**SPEC OVERRIDE (Phase 10)** per `10-CONTEXT.md` §1: Choice mirrors `scan.Item`'s Name+Tag pattern minus Group and SilenceLint (D-01 + D-12 — consumers needing those layers stay on the scan sub-package); Hit is the result struct name (NOT Match — `Scorer.Match` already exists as a predicate method — D-02); `Hit.Scores` is `map[AlgoID]float64` (typed enum keys, extending the Phase 8 ScoreAll override at §8.3 + §8.6 and the Phase 9 `Warning.Scores` override at §12.1 — D-03); `ExtractOne` returns `(Hit, bool, error)` so consumers distinguish "no match" from "config invalid" (D-05); `WithAlgorithmID` (renamed from `WithAlgo` in plan 10-02 per api-ergonomics-reviewer's plan 10-01 reviewer-cluster binding for With*Algorithm* family alignment) dodges the existing `WithAlgorithm(AlgoID, float64) ScorerOption` arity collision while preserving the family prefix (D-04). `api-ergonomics-reviewer` signed off on D-01..D-09 in plan 10-01's PR description, mirroring the Phase 7 / Phase 8 / Phase 9 SPEC-OVERRIDE precedent.
+Surface-shape notes for consumers: Choice mirrors `scan.Item`'s `Name+Tag` pattern without `Group` or `SilenceLint` — those layers do not apply to a one-to-many search surface; consumers needing per-Item suppression or group scoping stay on the scan sub-package. The result type is `Hit` (not `Match`, which would collide with the `Scorer.Match` predicate). `Hit.Scores` is `map[AlgoID]float64` — typed enum keys, matching `Scorer.ScoreAll` and `scan.Warning.Scores`. `ExtractOne` returns `(Hit, bool, error)` so consumers can distinguish "no match" (zero-Hit, false, nil) from "config invalid" (zero-Hit, false, non-nil). The single-algorithm option is canonically `WithAlgorithmID(AlgoID)` — distinct from the existing `WithAlgorithm(AlgoID, float64) ScorerOption` two-arity constructor on the Scorer surface.
 
-**DoS warning** (LOAD-BEARING for EXTRACT-05): the verbatim DoS-warning paragraph lives in exactly three consumer-facing placements — Extract's godoc (`extract.go`), `docs/extract.md` Security considerations section, and the `examples/extract-demo/main.go` top-of-file comment block — plus the authoritative spec anchor at `docs/requirements.md` §13.6. Read it there for the LOCKED wording; consumers exposing Extract to untrusted input MUST cap `|choices|`, cap the Scorer's algorithm cardinality, and apply a wall-clock deadline.
+**DoS warning** — the DoS-warning paragraph appears in three consumer-facing placements (the `Extract` godoc in `extract.go`, the Security-considerations section of `docs/extract.md`, and the top-of-file comment block of `examples/extract-demo/main.go`); the authoritative spec anchor is `docs/requirements.md` §13.6. Consumers exposing Extract to untrusted input MUST cap `|choices|`, cap the Scorer's algorithm cardinality, and apply a wall-clock deadline.
 
-Phase 10 ships the full Extract / ExtractOne implementation on `main`: the Choice + Hit types, the canonical ExtractOption + extractConfig pair, the five `With*` constructors (`WithScorer`, `WithAlgorithmID`, `WithCutoff`, `WithLimit`, `WithBreakdown`) with NaN-first parameter-strict guards on numeric inputs, the Extract body (validation pipeline + XOR scoring-mode check + contextual cutoff resolution + 4-branch scoring loop + `sort.SliceStable` on (Score desc, Index asc) + inclusive cutoff filter + limit cap + in-line completeness assertion), the thin-wrapper ExtractOne body, five new sentinels (`ErrMissingScorer`, `ErrConflictingScorer`, `ErrInvalidCutoff`, `ErrInvalidLimit`, `ErrInvalidChoice` — `errors.Join` collect-all over offending Choice indices), reuse of `ErrEmptyScorer` + `ErrInvalidAlgoID` + `ErrInternalInvariantViolated`, the `testdata/golden/extract-default.json` cross-platform golden fixture, 20 BDD scenarios in `tests/bdd/features/extract.feature`, four property tests (range bounds, determinism across runs, deterministic-with-cutoff, tie-breaking stability), `FuzzExtract` over a 7-axis input space, six `BenchmarkExtract_*` benchmarks committed to `bench.txt`, `docs/extract.md` (consumer reference), and the runnable `examples/extract-demo/` program with its stdout-pinning meta-test. Coverage: 100% on `extract.go` and `extract_options.go`; overall 97%.
+The shipped Extract / ExtractOne implementation includes: the Choice + Hit types; the canonical ExtractOption + extractConfig pair; the five `With*` constructors (`WithScorer`, `WithAlgorithmID`, `WithCutoff`, `WithLimit`, `WithBreakdown`) with NaN-first parameter-strict guards on numeric inputs; the Extract body (validation pipeline + XOR scoring-mode check + contextual cutoff resolution + 4-branch scoring loop + `sort.SliceStable` on (Score desc, Index asc) + inclusive cutoff filter + limit cap + in-line completeness assertion); the thin-wrapper ExtractOne body; five new sentinels (`ErrMissingScorer`, `ErrConflictingScorer`, `ErrInvalidCutoff`, `ErrInvalidLimit`, `ErrInvalidChoice` — the last collects every offending Choice index via `errors.Join`); reuse of `ErrEmptyScorer`, `ErrInvalidAlgoID`, and `ErrInternalInvariantViolated`; the `testdata/golden/extract-default.json` cross-platform golden fixture; 20 BDD scenarios in `tests/bdd/features/extract.feature`; four property tests (`TestPropExtract_DeterministicAcrossRuns`, `TestPropExtract_TieBreakingStable`, `TestPropExtract_CutoffInclusive`, `TestPropExtract_LimitMonotone`); `FuzzExtract` over a 7-axis input space; six `BenchmarkExtract_*` benchmarks committed to `bench.txt`; `docs/extract.md` (consumer reference); and the runnable `examples/extract-demo/` program with its stdout-pinning meta-test. Coverage: 100% on `extract.go` and `extract_options.go`; overall 97%.
 
 ```go
 // Choice is one candidate string in an Extract or ExtractOne call.
-// SPEC OVERRIDE (Phase 10): Choice mirrors scan.Item's Name+Tag
-// pattern minus Group and SilenceLint per 10-CONTEXT.md §1 D-01 + D-12.
+// Mirrors scan.Item's Name+Tag pattern without Group or SilenceLint —
+// those layers do not apply to a one-to-many search surface.
 //
 // Security note: Tag is never stringified inside error messages or
 // panic values. Only the int index of an offending Choice appears in
@@ -1449,15 +1448,17 @@ type Choice struct {
     Tag  any    // opaque consumer data, round-tripped intact into Hit.Choice.Tag
 }
 
-// Hit is one matched candidate. The deterministic output sort by
-// (Score desc, Index asc) is locked by ROADMAP Phase 10 success
-// criterion 2 and verified by PropExtract_TieBreakingStable.
+// Hit is one matched candidate returned by Extract or ExtractOne. The
+// output slice is sorted by (Score desc, Index asc) — a strict total
+// order by construction because every Choice gets its own Hit with
+// its own Index, even when Names duplicate. The tie-break invariant
+// is verified by TestPropExtract_TieBreakingStable.
 //
-// SPEC OVERRIDE (Phase 10): Scores is map[AlgoID]float64 (typed
-// enum keys), extending the Phase 8 ScoreAll override (§8.3 + §8.6)
-// and the Phase 9 Warning.Scores override (§12.1) for the same
-// typed-enum-keys rationale. The map is nil unless the Extract call
-// included WithBreakdown().
+// Hit.Scores uses map[AlgoID]float64 (typed enum keys) to match
+// Scorer.ScoreAll and scan.Warning.Scores. The map is nil unless the
+// Extract call included WithBreakdown(); when set, each emitted Hit
+// gets its own map instance and consumers may mutate it freely
+// without affecting other Hit values.
 type Hit struct {
     Score  float64
     Choice Choice

@@ -200,6 +200,18 @@ To override and emit every choice sorted by score, pass
 the inverse — `fuzzymatch.WithAlgorithmID(id)` alone emits everything
 sorted; cap output with `WithLimit(N)` or filter with `WithCutoff(t)`.
 
+### Single-algorithm mode and normalisation
+
+`WithAlgorithmID(id)` dispatches directly to the chosen algorithm
+function with the raw query and `Choice.Name` strings. It does NOT
+apply the `Normalise` pipeline that a `*Scorer` would run on its
+inputs (case-folding, Unicode NFC/NFD, diacritic stripping). If the
+matching task needs canonical-form comparison — e.g. you want
+`user_id`, `userId`, and `USER_ID` to collapse onto a single score —
+either pre-normalise the inputs yourself with `fuzzymatch.Normalise`
+before constructing the `Choice` slice, or use `WithScorer(s)` and
+let the Scorer's normalisation settings take care of it.
+
 ---
 
 ## Validation surface

@@ -150,9 +150,11 @@ type Choice struct {
 // consumers compile-time key safety. The map is nil unless the
 // Extract call included WithBreakdown().
 //
-// Concurrency: Hit is a plain data struct. The map in Scores is
-// freshly allocated by Extract for each emitted Hit (when
-// WithBreakdown is set); consumers may mutate it freely without
+// Concurrency: Hit is a plain data struct. When WithBreakdown is
+// set, each emitted Hit gets its own map instance (the Scorer's
+// ScoreAndAll allocates a fresh map per call in composite mode; the
+// scoring loop allocates a fresh single-entry map literal in
+// single-algorithm mode). Consumers may mutate Scores freely without
 // affecting other Hit values.
 type Hit struct {
 	// Score is the composite (WithScorer mode) or single-algorithm

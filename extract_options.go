@@ -227,6 +227,14 @@ func WithScorer(s *Scorer) ExtractOption {
 // The "exactly one of WithScorer / WithAlgorithmID" check fires at
 // Extract entry, NOT inside this option closure.
 //
+// Normalisation note: single-algorithm mode dispatches directly to
+// the algorithm function with the raw query and Choice.Name strings;
+// it does NOT apply the Normalise pipeline a *Scorer would (case-
+// folding, Unicode NFC/NFD, diacritic stripping, etc.). If the
+// matching task needs canonical-form comparison (e.g. user_id /
+// userId / USER_ID collapse), either pre-normalise the inputs with
+// fuzzymatch.Normalise or use a *Scorer with WithScorer instead.
+//
 // Example:
 //
 //	hits, err := fuzzymatch.Extract(query, choices,
