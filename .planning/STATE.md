@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.0.0
 milestone_name: "**Goal**: Final phase — re-scope `axonops/audit`"
-status: verifying
-stopped_at: Phase 10 (Extract API) verifier PASSED at f2965f2; phase-wide gsd-code-reviewer + 4 scrub-commit reviewers running before final close
-last_updated: "2026-05-27T00:00:00.000Z"
+status: in_progress
+stopped_at: Phase 10 (Extract API) complete after verifier + 5 reviewer gates (62355d8 closes residual findings, CI matrix green); Phase 11 (Integration shakedown / v1.0.0) is next
+last_updated: "2026-05-27T08:30:00.000Z"
 progress:
   total_phases: 12
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 71
   completed_plans: 76
   percent: 95
@@ -24,30 +24,28 @@ See: .planning/PROJECT.md (updated 2026-05-13)
 
 ## Current Position
 
-Phase: 10 verifier PASSED at f2965f2; extra phase-level gates running before final close.
+Phase: 10 ✅ complete (verified at f2965f2; residual review findings closed at 62355d8 on 2026-05-27)
 Plan: gsd-verifier returned 5/5 ROADMAP success criteria PASS and
 5/5 EXTRACT-0x requirements SATISFIED per
-`.planning/phases/10-extract-api/VERIFICATION.md`. At human request,
-two additional gate sweeps are running before Phase 10 is sealed:
-(a) phase-wide gsd-code-reviewer over all Phase 10 commits
-(4bc60bc..ea56f86 minus the rollback) and (b) four project
-reviewers (code-reviewer, docs-writer, determinism-reviewer,
-security-reviewer) against the f2965f2 scrub-residue commit that
-was originally outside the per-plan reviewer cycle.
-Status: All six Phase 10 plans plus the f2965f2 scrub-residue
-commit are on main with full cross-platform CI matrix green
-(CI 1h0m, Security 36s, CodeQL 1m40s, License Headers 9s). The
-shipped surface — `Extract`, `ExtractOne`, `Choice`, `Hit`,
-`ExtractOption`, `WithScorer`, `WithAlgorithmID`, `WithCutoff`,
-`WithLimit`, `WithBreakdown`, and the five new sentinels — is
-consumer-ready: docs/extract.md cleaned of internal terminology,
-llms-full.txt's stale EXPERIMENTAL placeholder paragraph rewritten,
-MD040 fence-tag fixed, DoS-warning paragraph present in three
-canonical placements (extract.go + docs/extract.md +
-examples/extract-demo/main.go). Phase 10 stays in `verifying`
-until the extra reviewer sweeps clear.
+`.planning/phases/10-extract-api/VERIFICATION.md`. Five additional
+reviewer sweeps then ran (phase-wide gsd-code-reviewer + four
+project reviewers on the f2965f2 scrub commit). The phase-wide
+review report is at `.planning/phases/10-extract-api/PHASE-CODE-REVIEW.md`.
+Findings: 0 Critical, 3 Important, several Improvements + Nits —
+all closed in commit 62355d8 (llms-full.txt residue scrub for
+sentinel godocs + Choice/Hit snippets + SPEC OVERRIDE paragraph +
+DoS-warning meta-tag + property-test name drift correction +
+single-algorithm-mode normalisation note in docs/extract.md + the
+WithAlgorithmID godoc + Hit.Scores allocation-site godoc
+precision). Cross-platform CI matrix green at 62355d8 (CI 59m25s,
+CodeQL 1m39s, Security 34s, License Headers 10s).
+Status: Phase 10's full surface — `Extract`, `ExtractOne`,
+`Choice`, `Hit`, `ExtractOption`, `WithScorer`, `WithAlgorithmID`,
+`WithCutoff`, `WithLimit`, `WithBreakdown`, and the five new
+sentinels — is on main and sealed for v1.0.0. Phase 11
+(Integration shakedown + v1.0.0 signed release) is next.
 
-Progress: [██████████] 100% (6 of 6 plans in Phase 10 complete; phase-level reviewer sweeps in progress)
+Progress: [██████████] 100% (Phase 10 complete after verifier + reviewer-sweep gates)
 
 ### Phase 10 plan summary
 
@@ -168,7 +166,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-05-27T00:00:00.000Z
-Stopped at: Phase 10 verifier PASSED at f2965f2; extra phase-level reviewer sweeps in flight (phase-wide gsd-code-reviewer + 4 scrub-commit reviewers). Phase 10 stays open until they clear.
+Last session: 2026-05-27T08:30:00.000Z
+Stopped at: Phase 10 complete and sealed at 62355d8 after gsd-verifier + phase-wide gsd-code-reviewer + 4 project reviewer gates. Phase 11 (Integration shakedown + v1.0.0 signed release) is next.
 Resume file:
-.planning/phases/10-extract-api/VERIFICATION.md
+.planning/phases/10-extract-api/PHASE-CODE-REVIEW.md
