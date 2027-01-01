@@ -6,4 +6,4 @@ replace github.com/axonops/fuzzymatch => ../..
 
 require github.com/axonops/fuzzymatch v0.0.0-00010101000000-000000000000
 
-require golang.org/x/text v0.37.0 // indirect
+require golang.org/x/text v0.39.0 // indirect
